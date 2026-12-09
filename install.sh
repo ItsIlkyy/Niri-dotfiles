@@ -20,24 +20,22 @@ if [ "$EUID" -eq 0 ]; then
 fi
 
 PACMAN_PKGS=(
-    # Display manager, Wayland compositor & core utilities
-    ly niri waybar mako swayosd hyprlock hypridle xwayland-satellite
-    xdg-desktop-portal-gnome polkit-gnome wl-clipboard brightnessctl
+    # Wayland compositor, shell & core utilities
+    niri quickshell swayosd xwayland-satellite
+    xdg-desktop-portal-gnome polkit-gnome wl-clipboard brightnessctl wireplumber
     # Terminal, shell & editor
     kitty fish neovim stow git base-devel
     # File managers, media & system tools
     yazi mpv cava bottom fastfetch zathura zathura-pdf-mupdf
     # Audio & Bluetooth
-    pipewire pipewire-pulse pipewire-alsa wireplumber bluez bluez-utils
+    pipewire pipewire-pulse pipewire-alsa bluez bluez-utils
     # Power management & theming
     tuned powertop acpi gtk3 gtk4 nwg-look xsettingsd
     ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 )
 
 AUR_PKGS=(
-    tofi
-    librwolf
-    awww
+    librewolf
     nordic-theme
 )
 
@@ -80,7 +78,7 @@ stow_dotfiles() {
     for pkg in */; do
         pkg="${pkg%/}"
         case "$pkg" in
-            screenshots|assets|docs|.git) continue ;;
+            screenshots|assets|docs|.git|quickshell) continue ;;
         esac
 
         while IFS= read -r -d '' file; do
@@ -96,6 +94,23 @@ stow_dotfiles() {
         stow -R "$pkg"
         ok "Stowed $pkg"
     done
+
+    if [ -d "$DOTFILES_DIR/quickshell" ]; then
+        mkdir -p "${HOME}/.config/quickshell" "${HOME}/.config/quickshell-state"
+        if [ -e "${HOME}/.config/quickshell/shell.qml" ] && [ ! -L "${HOME}/.config/quickshell/shell.qml" ]; then
+            mkdir -p "$backup_dir/.config/quickshell"
+            mv "${HOME}/.config/quickshell/shell.qml" "$backup_dir/.config/quickshell/" 2>/dev/null || true
+            mv "${HOME}/.config/quickshell/components" "$backup_dir/.config/quickshell/" 2>/dev/null || true
+            backed_up=1
+        fi
+        ln -sfn "$DOTFILES_DIR/quickshell/shell.qml" "${HOME}/.config/quickshell/shell.qml"
+        ln -sfn "$DOTFILES_DIR/quickshell/components" "${HOME}/.config/quickshell/components"
+        if [ ! -L "${HOME}/.config/quickshell/state" ]; then
+            rm -rf "${HOME}/.config/quickshell/state"
+            ln -sfn "${HOME}/.config/quickshell-state" "${HOME}/.config/quickshell/state"
+        fi
+        ok "Linked Quickshell config from $DOTFILES_DIR/quickshell (preserving local state/)"
+    fi
 
     if [ "$backed_up" -eq 1 ]; then
         warn "Backed up pre-existing configs to $backup_dir"
@@ -117,50 +132,46 @@ setup_librewolf_css() {
     fi
 }
 
-setup_ly_nord() {
-    info "Configuring Nord theme for ly..."
-    sudo tee /etc/ly/startup.sh > /dev/null << 'EOF'
-#!/bin/sh
-printf '\033]P02E3440\033]P1BF616A\033]P2A3BE8C\033]P3EBCB8B\033]P481A1C1\033]P5B48EAD\033]P688C0D0\033]P7E5E9F0\033]P84C566A\033]P9BF616A\033]PAA3BE8C\033]PBEBCB8B\033]PC81A1C1\033]PDB48EAD\033]PE8FBCBB\033]PFECEFF4'
-clear
-EOF
-    sudo chmod +x /etc/ly/startup.sh
+setup_quickshell_lock_and_boot() {
+    info "Configuring PAM for Quickshell lockscreen and tty1 autologin..."
 
-    if [ -f /etc/ly/config.ini ]; then
-        sudo sed -i \
-            -e 's|^animation =.*|animation = none|' \
-            -e 's|^bg =.*|bg = 0x002E3440|' \
-            -e 's|^fg =.*|fg = 0x00ECEFF4|' \
-            -e 's|^border_fg =.*|border_fg = 0x0088C0D0|' \
-            -e 's|^error_bg =.*|error_bg = 0x002E3440|' \
-            -e 's|^error_fg =.*|error_fg = 0x01BF616A|' \
-            -e 's|^hide_key_hints =.*|hide_key_hints = true|' \
-            -e 's|^hide_version_string =.*|hide_version_string = true|' \
-            -e 's|^text_in_center =.*|text_in_center = true|' \
-            /etc/ly/config.ini
-    fi
-    ok "ly Nord theme configured."
+    printf '%s\n' \
+        'auth include system-auth' \
+        | sudo tee /etc/pam.d/quickshell >/dev/null
+
+    sudo systemctl disable ly.service ly@tty1.service ly@tty2.service 2>/dev/null || true
+
+    sudo mkdir -p /etc/systemd/system/getty@tty1.service.d
+    printf '%s\n' \
+        '[Service]' \
+        'ExecStart=' \
+        "ExecStart=-/sbin/agetty -o '-p -f -- \\u' --noclear --autologin $USER %I \$TERM" \
+        | sudo tee /etc/systemd/system/getty@tty1.service.d/autologin.conf >/dev/null
+
+    sudo systemctl daemon-reload
+    sudo systemctl enable getty@tty1.service
+    ok "PAM and tty1 autologin configured."
 }
 
 setup_services_and_power() {
-    info "Enabling system services (tuned, bluetooth, ly)..."
+    info "Enabling system services (tuned, bluetooth, powertop)..."
     sudo systemctl enable --now tuned.service
     sudo tuned-adm profile powersave || true
     sudo systemctl enable --now bluetooth.service
-    sudo systemctl enable ly@tty1.service
 
-    sudo tee /etc/systemd/system/powertop.service > /dev/null << 'EOF'
-[Unit]
-Description=PowerTOP auto-tune
+    printf '%s\n' \
+        '[Unit]' \
+        'Description=PowerTOP auto-tune' \
+        '' \
+        '[Service]' \
+        'Type=oneshot' \
+        'RemainAfterExit=yes' \
+        'ExecStart=/usr/bin/powertop --auto-tune' \
+        '' \
+        '[Install]' \
+        'WantedBy=multi-user.target' \
+        | sudo tee /etc/systemd/system/powertop.service >/dev/null
 
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/bin/powertop --auto-tune
-
-[Install]
-WantedBy=multi-user.target
-EOF
     sudo systemctl daemon-reload
     sudo systemctl enable --now powertop.service
     ok "Power and system services configured."
@@ -182,11 +193,11 @@ main() {
     install_aur_packages
     stow_dotfiles
     setup_librewolf_css
-    setup_ly_nord
+    setup_quickshell_lock_and_boot
     setup_services_and_power
     set_default_shell
 
-    printf "\n${GREEN}Installation complete!${NC} Reboot to start ly and your Nord Niri environment.\n"
+    printf "\n${GREEN}Installation complete!${NC} Reboot to launch Niri and your Quickshell lockscreen.\n"
 }
 
 main "$@"
