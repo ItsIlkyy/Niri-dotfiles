@@ -1,3 +1,9 @@
+#Niri
+if status is-login
+    and test (tty) = "/dev/tty1"
+    exec niri
+end
+
 if status is-interactive
 
 	set -q XDG_CONFIG_HOME || set XDG_CONFIG_HOME "$HOME/.config"
@@ -16,3 +22,4 @@ if test "$TERM" = "xterm-kitty"
         TERM=xterm-256color command ssh $argv
     end
 end
+
