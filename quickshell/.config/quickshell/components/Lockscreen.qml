@@ -1,0 +1,561 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Services.Pam
+import Quickshell.Io
+
+Scope {
+    id: lockRoot
+
+    property string appFont: "FiraCode Nerd Font"
+    property bool locked: false
+    property bool startLocked: false
+    property bool isClosing: false
+    property string passwordText: ""
+    property string statusMessage: ""
+    property bool authenticating: false
+
+    property real canvasOpacity: 0.0
+    property real cardOpacity: 0.0
+    property real cardScale: 0.94
+
+    property int batteryPercent: -1
+    property string batteryStatus: "Unknown"
+
+    // Power actions (bottom-left)
+    readonly property var powerOptions: [
+        { id: "suspend",  name: "Suspend",   icon: "󰤄", accent: "#88c0d0", cmd: ["systemctl", "suspend"] },
+        { id: "reboot",   name: "Reboot",    icon: "󰜉", accent: "#ebcb8b", cmd: ["systemctl", "reboot"] },
+        { id: "poweroff", name: "Power Off", icon: "󰐥", accent: "#bf616a", cmd: ["systemctl", "poweroff"] }
+    ]
+    property string pendingPowerId: ""
+
+    readonly property int idleLockSeconds: 300
+    readonly property int idleDpmsSeconds: 360
+    property bool monitorsOff: false
+
+    Component.onCompleted: {
+        if (startLocked) {
+            lock()
+        }
+    }
+
+    function triggerPowerAction(opt) {
+        if (!opt) return
+        if (pendingPowerId !== opt.id) {
+            pendingPowerId = opt.id
+            confirmResetTimer.restart()
+            return
+        }
+        confirmResetTimer.stop()
+        pendingPowerId = ""
+        Quickshell.execDetached(opt.cmd)
+    }
+
+    function batteryIcon() {
+        if (batteryStatus === "Charging" || batteryStatus === "Full") return "󰂄"
+        if (batteryPercent >= 90) return "󰁹"
+        if (batteryPercent >= 70) return "󰂀"
+        if (batteryPercent >= 50) return "󰁾"
+        if (batteryPercent >= 30) return "󰁼"
+        if (batteryPercent >= 15) return "󰁺"
+        return "󰂃"
+    }
+
+    function batteryColor() {
+        if (batteryStatus === "Charging" || batteryStatus === "Full") return "#a3be8c"
+        if (batteryPercent <= 20 && batteryPercent >= 0) return "#bf616a"
+        if (batteryPercent <= 40 && batteryPercent >= 0) return "#ebcb8b"
+        return "#88c0d0"
+    }
+
+    function lock() {
+        if (locked && !isClosing) return
+        exitAnim.stop()
+        unlockFailsafe.stop()
+        confirmResetTimer.stop()
+        pendingPowerId = ""
+        isClosing = false
+        passwordText = ""
+        statusMessage = ""
+        authenticating = false
+        canvasOpacity = 0.0
+        cardOpacity = 0.0
+        cardScale = 0.94
+        locked = true
+        enterAnim.restart()
+        battProc.running = false
+        battProc.running = true
+    }
+
+    function finishUnlock() {
+        exitAnim.stop()
+        unlockFailsafe.stop()
+        confirmResetTimer.stop()
+        pendingPowerId = ""
+        locked = false
+        isClosing = false
+        passwordText = ""
+        statusMessage = ""
+        authenticating = false
+        wakeMonitors()
+    }
+
+    function unlock() {
+        if (!locked) return
+        if (isClosing) {
+            finishUnlock()
+            return
+        }
+        isClosing = true
+        statusMessage = ""
+        exitAnim.restart()
+        unlockFailsafe.restart()
+    }
+
+    function powerOffMonitors() {
+        if (!locked || monitorsOff) return
+        monitorsOff = true
+        Quickshell.execDetached(["niri", "msg", "action", "power-off-monitors"])
+    }
+
+    function wakeMonitors() {
+        if (!monitorsOff) return
+        monitorsOff = false
+        Quickshell.execDetached(["niri", "msg", "action", "power-on-monitors"])
+    }
+
+    function submitPassword() {
+        if (authenticating || isClosing || passwordText.length === 0) return
+        pendingPowerId = ""
+        authenticating = true
+        statusMessage = "Authenticating..."
+        pam.start()
+    }
+
+    Timer {
+        id: confirmResetTimer
+        interval: 3000
+        repeat: false
+        onTriggered: lockRoot.pendingPowerId = ""
+    }
+
+    ParallelAnimation {
+        id: enterAnim
+        NumberAnimation { target: lockRoot; property: "canvasOpacity"; from: 0.0; to: 1.0; duration: 220; easing.type: Easing.OutCubic }
+        NumberAnimation { target: lockRoot; property: "cardOpacity"; from: 0.0; to: 1.0; duration: 280; easing.type: Easing.OutCubic }
+        NumberAnimation { target: lockRoot; property: "cardScale"; from: 0.94; to: 1.0; duration: 300; easing.type: Easing.OutBack; easing.overshoot: 1.05 }
+    }
+
+    ParallelAnimation {
+        id: exitAnim
+        NumberAnimation { target: lockRoot; property: "canvasOpacity"; to: 0.0; duration: 180; easing.type: Easing.InCubic }
+        NumberAnimation { target: lockRoot; property: "cardOpacity"; to: 0.0; duration: 160; easing.type: Easing.InCubic }
+        NumberAnimation { target: lockRoot; property: "cardScale"; to: 0.95; duration: 180; easing.type: Easing.InCubic }
+        onFinished: lockRoot.finishUnlock()
+    }
+
+    Timer {
+        id: unlockFailsafe
+        interval: 260
+        repeat: false
+        onTriggered: lockRoot.finishUnlock()
+    }
+
+    IpcHandler {
+        target: "lockscreen"
+        function lock() { lockRoot.lock() }
+        function unlock() { lockRoot.unlock() }
+    }
+
+    Process {
+        id: battProc
+        running: true
+        command: [
+            "sh", "-c",
+            "bat=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n 1); " +
+            "if [ -n \"$bat\" ]; then " +
+            "  printf '%s:%s' \"$(cat \"$bat/capacity\" 2>/dev/null || echo -1)\" \"$(cat \"$bat/status\" 2>/dev/null || echo Unknown)\"; " +
+            "else " +
+            "  printf -- '-1:None'; " +
+            "fi"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let parts = text.trim().split(":")
+                if (parts.length >= 2) {
+                    let pct = parseInt(parts[0])
+                    lockRoot.batteryPercent = isNaN(pct) ? -1 : pct
+                    lockRoot.batteryStatus = parts[1]
+                }
+            }
+        }
+    }
+
+    Timer {
+        interval: 15000
+        running: lockRoot.locked
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            battProc.running = false
+            battProc.running = true
+        }
+    }
+
+    PamContext {
+        id: pam
+        config: "quickshell"
+        user: Quickshell.env("USER")
+
+        onPamMessage: {
+            if (responseRequired) {
+                respond(lockRoot.passwordText)
+            }
+        }
+
+        onCompleted: result => {
+            lockRoot.authenticating = false
+            if (result === PamResult.Success) {
+                lockRoot.unlock()
+            } else {
+                lockRoot.passwordText = ""
+                lockRoot.statusMessage = "Authentication failed"
+            }
+        }
+
+        onError: error => {
+            lockRoot.authenticating = false
+            lockRoot.passwordText = ""
+            lockRoot.statusMessage = "PAM error (" + error + ")"
+        }
+    }
+
+    IdleMonitor {
+        timeout: lockRoot.idleLockSeconds
+        onIsIdleChanged: {
+            if (isIdle) {
+                lockRoot.lock()
+            }
+        }
+    }
+
+    IdleMonitor {
+        timeout: lockRoot.idleDpmsSeconds
+        onIsIdleChanged: {
+            if (isIdle && lockRoot.locked) {
+                lockRoot.powerOffMonitors()
+            } else if (!isIdle) {
+                lockRoot.wakeMonitors()
+            }
+        }
+    }
+
+    WlSessionLock {
+        id: sessionLock
+        locked: lockRoot.locked
+
+        WlSessionLockSurface {
+            id: lockSurface
+
+            Rectangle {
+                id: rootCanvas
+                anchors.fill: parent
+                color: "#242933"
+                opacity: lockRoot.canvasOpacity
+
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: "#1e222a" }
+                        GradientStop { position: 0.5; color: "#242933" }
+                        GradientStop { position: 1.0; color: "#1e222a" }
+                    }
+                }
+
+                FocusScope {
+                    id: lockFocus
+                    anchors.fill: parent
+                    focus: true
+
+                    Component.onCompleted: forceActiveFocus()
+
+                    Keys.onPressed: event => {
+                        if (lockRoot.monitorsOff) {
+                            lockRoot.wakeMonitors()
+                        }
+
+                        if (lockRoot.authenticating || lockRoot.isClosing) {
+                            event.accepted = true
+                            return
+                        }
+
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            lockRoot.submitPassword()
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Backspace) {
+                            if (event.modifiers & Qt.ControlModifier) {
+                                lockRoot.passwordText = ""
+                            } else if (lockRoot.passwordText.length > 0) {
+                                lockRoot.passwordText = lockRoot.passwordText.slice(0, -1)
+                            }
+                            lockRoot.statusMessage = ""
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Escape) {
+                            lockRoot.passwordText = ""
+                            lockRoot.statusMessage = ""
+                            lockRoot.pendingPowerId = ""
+                            event.accepted = true
+                        } else if (event.text && event.text.length > 0 && !(event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.AltModifier)) {
+                            if (event.text.charCodeAt(0) >= 32) {
+                                lockRoot.passwordText += event.text
+                                lockRoot.statusMessage = ""
+                                lockRoot.pendingPowerId = ""
+                            }
+                            event.accepted = true
+                        }
+                    }
+                }
+
+                Item {
+                    id: hudBar
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    opacity: lockRoot.cardOpacity
+
+                    // Top-Right Battery Pill
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        visible: lockRoot.batteryPercent >= 0
+                        height: 34
+                        width: battRow.implicitWidth + 22
+                        radius: 11
+                        color: "#2e3440"
+                        border.width: 1
+                        border.color: "#3b4252"
+
+                        Row {
+                            id: battRow
+                            anchors.centerIn: parent
+                            spacing: 7
+
+                            Text {
+                                text: lockRoot.batteryIcon()
+                                color: lockRoot.batteryColor()
+                                font.family: lockRoot.appFont
+                                font.pixelSize: 14
+                            }
+
+                            Text {
+                                text: lockRoot.batteryPercent + "%"
+                                color: "#eceff4"
+                                font.family: lockRoot.appFont
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+                        }
+                    }
+
+                    // Bottom-Left Power Actions (Suspend / Reboot / Power Off)
+                    Row {
+                        anchors.bottom: parent.bottom
+                        anchors.left: parent.left
+                        spacing: 8
+
+                        Repeater {
+                            model: lockRoot.powerOptions
+
+                            Rectangle {
+                                readonly property bool isConfirming: lockRoot.pendingPowerId === modelData.id
+                                height: 34
+                                width: pwrRow.implicitWidth + 22
+                                radius: 11
+                                color: isConfirming ? modelData.accent : (pwrMouse.containsMouse ? "#3b4252" : "#2e3440")
+                                border.width: isConfirming ? 1.5 : 1
+                                border.color: (isConfirming || pwrMouse.containsMouse) ? modelData.accent : "#3b4252"
+
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                Behavior on border.color { ColorAnimation { duration: 140 } }
+
+                                Row {
+                                    id: pwrRow
+                                    anchors.centerIn: parent
+                                    spacing: 7
+
+                                    Text {
+                                        text: modelData.icon
+                                        color: isConfirming ? "#242933" : modelData.accent
+                                        font.family: lockRoot.appFont
+                                        font.pixelSize: 14
+                                    }
+
+                                    Text {
+                                        text: isConfirming ? ("Confirm " + modelData.name + "?") : modelData.name
+                                        color: isConfirming ? "#242933" : "#eceff4"
+                                        font.family: lockRoot.appFont
+                                        font.pixelSize: 12
+                                        font.bold: isConfirming
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: pwrMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        lockRoot.triggerPowerAction(modelData)
+                                        lockFocus.forceActiveFocus()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Center Clock & Password Card
+                ColumnLayout {
+                    id: centerBox
+                    anchors.centerIn: parent
+                    spacing: 22
+                    opacity: lockRoot.cardOpacity
+                    scale: lockRoot.cardScale
+
+                    ColumnLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 4
+
+                        Text {
+                            id: clockText
+                            Layout.alignment: Qt.AlignHCenter
+                            color: "#eceff4"
+                            font.family: lockRoot.appFont
+                            font.pixelSize: 64
+                            font.bold: true
+                            text: Qt.formatTime(new Date(), "HH:mm")
+                        }
+
+                        Text {
+                            id: dateText
+                            Layout.alignment: Qt.AlignHCenter
+                            color: "#88c0d0"
+                            font.family: lockRoot.appFont
+                            font.pixelSize: 15
+                            text: Qt.formatDate(new Date(), "dddd, d MMMM yyyy")
+                        }
+
+                        Timer {
+                            interval: 1000
+                            running: lockRoot.locked
+                            repeat: true
+                            triggeredOnStart: true
+                            onTriggered: {
+                                let now = new Date()
+                                clockText.text = Qt.formatTime(now, "HH:mm")
+                                dateText.text = Qt.formatDate(now, "dddd, d MMMM yyyy")
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        id: passCard
+                        Layout.alignment: Qt.AlignHCenter
+                        width: 320
+                        height: 48
+                        radius: 14
+                        color: "#2e3440"
+                        border.width: 2
+                        border.color: {
+                            if (lockRoot.authenticating) return "#ebcb8b"
+                            if (lockRoot.statusMessage !== "") return "#bf616a"
+                            if (lockRoot.passwordText.length > 0) return "#88c0d0"
+                            return "#434c5e"
+                        }
+                        Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                        Connections {
+                            target: lockRoot
+                            function onStatusMessageChanged() {
+                                if (lockRoot.statusMessage.indexOf("failed") !== -1 || lockRoot.statusMessage.indexOf("error") !== -1) {
+                                    shakeAnim.restart()
+                                }
+                            }
+                        }
+
+                        SequentialAnimation {
+                            id: shakeAnim
+                            NumberAnimation { target: passCard; property: "x"; from: passCard.x - 10; to: passCard.x + 10; duration: 45 }
+                            NumberAnimation { target: passCard; property: "x"; from: passCard.x + 10; to: passCard.x - 8; duration: 45 }
+                            NumberAnimation { target: passCard; property: "x"; from: passCard.x - 8; to: passCard.x + 6; duration: 45 }
+                            NumberAnimation { target: passCard; property: "x"; to: passCard.x; duration: 45 }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 16
+                            spacing: 10
+
+                            Text {
+                                text: lockRoot.authenticating ? "󰌾" : "󰌿"
+                                color: lockRoot.authenticating ? "#ebcb8b" : "#88c0d0"
+                                font.family: lockRoot.appFont
+                                font.pixelSize: 16
+                            }
+
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "Enter password..."
+                                    color: "#7b88a1"
+                                    font.family: lockRoot.appFont
+                                    font.pixelSize: 13
+                                    visible: lockRoot.passwordText.length === 0 && !lockRoot.authenticating
+                                }
+
+                                Row {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 6
+                                    visible: lockRoot.passwordText.length > 0
+
+                                    Repeater {
+                                        model: Math.min(lockRoot.passwordText.length, 24)
+                                        Rectangle {
+                                            width: 8
+                                            height: 8
+                                            radius: 4
+                                            color: "#eceff4"
+                                            scale: 1.0
+
+                                            NumberAnimation on scale {
+                                                from: 0.2
+                                                to: 1.0
+                                                duration: 110
+                                                easing.type: Easing.OutBack
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        height: 18
+                        text: lockRoot.statusMessage
+                        color: lockRoot.authenticating ? "#ebcb8b" : "#bf616a"
+                        font.family: lockRoot.appFont
+                        font.pixelSize: 12
+                    }
+                }
+            }
+        }
+    }
+}

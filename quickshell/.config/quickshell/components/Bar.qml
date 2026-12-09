@@ -1,0 +1,468 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Services.SystemTray
+import Quickshell.Services.UPower
+import Quickshell.Services.Pipewire
+import Quickshell.Io
+
+PanelWindow {
+    id: root
+    signal openTimeTab(int tabIndex)
+    signal toggleTray()
+    signal toggleBattery()
+    signal toggleDashboard()
+    signal toggleWifi()
+
+    property bool wifiOpen: false
+    property bool trayOpen: false
+    property bool batteryOpen: false
+
+    anchors {
+        top: true
+        bottom: true
+        left: true
+    }
+    implicitWidth: 48
+    color: "#242933"
+
+    property string appFont: "FiraCode Nerd Font"
+    property bool use24Hour: false
+    property int brightPercent: 50
+    property bool wifiConnected: true
+    property var cavaBars: []
+
+    readonly property var volIcons: ["", "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥"]
+    readonly property var brightIcons: ["󰃛", "󰃜", "󰃝", "󰃞", "󰃟", "󰃠"]
+
+    // --- Event-driven PipeWire Audio (0ms sync with swayosd) ---
+    readonly property PwNode sink: Pipewire.defaultAudioSink
+    readonly property int volPercent: sink?.audio ? Math.round(sink.audio.volume * 100) : 0
+    readonly property bool volMuted: sink?.audio?.muted ?? false
+
+    PwObjectTracker {
+        objects: [root.sink]
+    }
+
+    function updateClock() {
+        let now = new Date()
+        let h = now.getHours()
+        if (!use24Hour) {
+            h = h % 12
+            if (h === 0) h = 12
+        }
+        hourText.text = String(h).padStart(2, "0")
+        minText.text = String(now.getMinutes()).padStart(2, "0")
+        dayText.text = String(now.getDate()).padStart(2, "0")
+        monthText.text = String(now.getMonth() + 1).padStart(2, "0")
+    }
+
+    function volumeIcon() {
+        if (volMuted) return "󰝟"
+        let idx = Math.min(8, Math.max(0, Math.round((volPercent / 100) * 8)))
+        return volIcons[idx]
+    }
+
+    function brightnessIcon() {
+        let idx = Math.min(5, Math.max(0, Math.round((brightPercent / 100) * 5)))
+        return brightIcons[idx]
+    }
+
+    // --- Cava Raw Audio Stream (30 bars) ---
+    Process {
+        id: cavaProc
+        running: true
+        command: [
+            "sh", "-c",
+            "printf '[general]\\nbars = 30\\nframerate = 60\\n[output]\\nmethod = raw\\nraw_target = /dev/stdout\\ndata_format = ascii\\nascii_max_range = 24\\n' | cava -p /dev/stdin"
+        ]
+        stdout: SplitParser {
+            onRead: data => {
+                let parts = data.trim().split(";")
+                if (parts.length >= 30) {
+                    let vals = []
+                    for (let i = 0; i < 30; i++) {
+                        vals.push(parseInt(parts[i]) || 0)
+                    }
+                    root.cavaBars = vals
+                }
+            }
+        }
+    }
+
+    // --- Brightness (udev event-driven) ---
+    Process {
+        id: brightReadProc
+        running: true
+        command: ["sh", "-c", "brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4}'"]
+        stdout: SplitParser {
+            onRead: data => {
+                let val = parseInt(data.trim())
+                if (!isNaN(val)) root.brightPercent = val
+            }
+        }
+    }
+
+    Process {
+        id: brightWatchProc
+        running: true
+        command: ["udevadm", "monitor", "--udev", "--subsystem-match=backlight"]
+        stdout: SplitParser {
+            onRead: data => {
+                if (data.indexOf("change") !== -1) {
+                    brightReadProc.running = true
+                }
+            }
+        }
+    }
+
+    // --- Wi-Fi ---
+    Process {
+        id: wifiProc
+        command: ["sh", "-c", "nmcli -t -f STATE g 2>/dev/null | grep -q connected && echo 1 || echo 0"]
+        stdout: SplitParser {
+            onRead: data => {
+                root.wifiConnected = (data.trim() === "1")
+            }
+        }
+    }
+
+    Timer {
+        id: wifiSyncDelay
+        interval: 1500
+        repeat: false
+        onTriggered: wifiProc.running = true
+    }
+
+    Timer {
+        interval: 5000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: wifiProc.running = true
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.topMargin: 6
+        anchors.bottomMargin: 6
+        spacing: 8
+
+        // --- TOP 1: Clock (Left-click: Clock View | Right-click: 12h / 24h) ---
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 36
+            height: 74
+            radius: 6
+            color: clockMouse.containsMouse ? "#3b4252" : "#2e3440"
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Column {
+                anchors.centerIn: parent
+                spacing: 3
+
+                Text {
+                    text: "󰥔"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#ebcb8b"
+                    font.family: root.appFont
+                    font.pixelSize: 15
+                }
+                Text {
+                    id: hourText
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#ebcb8b"
+                    font.family: root.appFont
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+                Text {
+                    id: minText
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#ebcb8b"
+                    font.family: root.appFont
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+            }
+
+            MouseArea {
+                id: clockMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton) {
+                        root.use24Hour = !root.use24Hour
+                        root.updateClock()
+                    } else if (mouse.button === Qt.LeftButton) {
+                        root.openTimeTab(0)
+                    }
+                }
+            }
+        }
+
+        // --- TOP 2: Date (Left-click: Calendar View) ---
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 36
+            height: 74
+            radius: 6
+            color: dateMouse.containsMouse ? "#3b4252" : "#2e3440"
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Column {
+                anchors.centerIn: parent
+                spacing: 3
+
+                Text {
+                    text: "󰃭"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#a3be8c"
+                    font.family: root.appFont
+                    font.pixelSize: 15
+                }
+                Text {
+                    id: dayText
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#a3be8c"
+                    font.family: root.appFont
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+                Text {
+                    id: monthText
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#a3be8c"
+                    font.family: root.appFont
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+            }
+
+            MouseArea {
+                id: dateMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.openTimeTab(1)
+            }
+        }
+
+        // Top middle gap
+        Item { Layout.fillHeight: true }
+
+        // --- CENTER: Cava Audio Visualizer (30 bars - Click to open Dashboard) ---
+        Rectangle {
+            id: cavaCard
+            Layout.alignment: Qt.AlignHCenter
+            width: 36
+            height: 162
+            radius: 6
+            color: cavaMouse.containsMouse ? "#3b4252" : "#2e3440"
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Column {
+                anchors.centerIn: parent
+                spacing: 2
+
+                Repeater {
+                    model: 30
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        height: 3
+                        radius: 1.5
+                        width: Math.max(3, root.cavaBars[index] || 0)
+                        color: "#81a1c1"
+                        Behavior on width { NumberAnimation { duration: 45 } }
+                    }
+                }
+            }
+
+            MouseArea {
+                id: cavaMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.toggleDashboard()
+            }
+        }
+
+        // Bottom middle gap
+        Item { Layout.fillHeight: true }
+
+        // --- System Tray Toggle Button (>) ---
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 36
+            height: 36
+            radius: 6
+            visible: SystemTray.items.values.length > 0
+            color: (trayBtnMouse.containsMouse || root.trayOpen) ? "#3b4252" : "#2e3440"
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Text {
+                anchors.centerIn: parent
+                text: "󰅂"
+                color: "#88c0d0"
+                font.family: root.appFont
+                font.pixelSize: 16
+                rotation: root.trayOpen ? 180 : 0
+                Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            }
+
+            MouseArea {
+                id: trayBtnMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.toggleTray()
+            }
+        }
+
+        // --- BOTTOM 1: Volume (Native PipeWire) ---
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 36
+            height: 36
+            radius: 6
+            color: volMouse.containsMouse ? "#3b4252" : "#2e3440"
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Text {
+                anchors.centerIn: parent
+                text: root.volumeIcon()
+                color: "#81a1c1"
+                font.family: root.appFont
+                font.pixelSize: 16
+            }
+
+            MouseArea {
+                id: volMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
+                }
+                onWheel: wheel => {
+                    if (root.sink?.audio) {
+                        let step = wheel.angleDelta.y > 0 ? 0.05 : -0.05
+                        root.sink.audio.volume = Math.max(0.0, Math.min(1.0, root.sink.audio.volume + step))
+                    }
+                }
+            }
+        }
+
+        // --- BOTTOM 2: Brightness (udev event-driven) ---
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 36
+            height: 36
+            radius: 6
+            color: brightMouse.containsMouse ? "#3b4252" : "#2e3440"
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Text {
+                anchors.centerIn: parent
+                text: root.brightnessIcon()
+                color: "#b48ead"
+                font.family: root.appFont
+                font.pixelSize: 16
+            }
+
+            MouseArea {
+                id: brightMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onWheel: wheel => {
+                    let arg = wheel.angleDelta.y > 0 ? "+5%" : "5%-"
+                    Quickshell.execDetached(["brightnessctl", "set", arg])
+                }
+            }
+        }
+
+        // --- BOTTOM 3: Wi-Fi (Left-click: nmtui, Right-click: toggle radio) ---
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 36
+            height: 36
+            radius: 6
+            color: wifiMouse.containsMouse ? "#3b4252" : "#2e3440"
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Text {
+                anchors.centerIn: parent
+                text: root.wifiConnected ? "󰤨" : "󰤭"
+                color: "#bf616a"
+                font.family: root.appFont
+                font.pixelSize: 16
+            }
+
+            MouseArea {
+                id: wifiMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: mouse => {
+                    if (mouse.button === Qt.LeftButton) {
+                        root.toggleWifi()
+                    } else {
+                        Quickshell.execDetached(["kitty", "-e", "nmtui"])
+                    }
+                }
+            }
+        }
+
+        // --- BOTTOM 4: Battery (Click to toggle Battery & Power Popup) ---
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 36
+            height: 60
+            radius: 6
+            color: (batMouse.containsMouse || root.batteryOpen) ? "#3b4252" : "#2e3440"
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Column {
+                anchors.centerIn: parent
+                spacing: 3
+
+                Text {
+                    text: UPower.displayDevice.state === UPowerDeviceState.Charging ? "󰂄" : "󰁹"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#a3be8c"
+                    font.family: root.appFont
+                    font.pixelSize: 15
+                }
+                Text {
+                    text: Math.round(UPower.displayDevice.percentage * 100)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    color: "#a3be8c"
+                    font.family: root.appFont
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+            }
+
+            MouseArea {
+                id: batMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.toggleBattery()
+            }
+        }
+    }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.updateClock()
+    }
+}

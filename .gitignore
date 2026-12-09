@@ -1,0 +1,4 @@
+
+# Quickshell runtime state & credentials
+quickshell/.config/quickshell/state/*
+!quickshell/.config/quickshell/state/.gitkeep

@@ -21,7 +21,7 @@ fi
 
 PACMAN_PKGS=(
     # Display manager, Wayland compositor & core utilities
-    ly niri waybar tofi mako swayosd hyprlock hypridle xwayland-satellite
+    ly niri waybar mako swayosd hyprlock hypridle xwayland-satellite
     xdg-desktop-portal-gnome polkit-gnome wl-clipboard brightnessctl
     # Terminal, shell & editor
     kitty fish neovim stow git base-devel
@@ -35,8 +35,8 @@ PACMAN_PKGS=(
 )
 
 AUR_PKGS=(
-    librewolf-bin
-    nordend
+    tofi
+    librewolf
     awww
     nordic-theme
 )
@@ -147,7 +147,7 @@ setup_services_and_power() {
     sudo systemctl enable --now tuned.service
     sudo tuned-adm profile powersave || true
     sudo systemctl enable --now bluetooth.service
-    sudo systemctl enable ly.service
+    sudo systemctl enable ly@tty1.service
 
     sudo tee /etc/systemd/system/powertop.service > /dev/null << 'EOF'
 [Unit]
