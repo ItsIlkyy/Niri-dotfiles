@@ -36,7 +36,7 @@ PACMAN_PKGS=(
 
 AUR_PKGS=(
     tofi
-    librewolf
+    librwolf
     awww
     nordic-theme
 )
