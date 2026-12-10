@@ -157,6 +157,7 @@ binds {
     Mod+Space       hotkey-overlay-title="Toggle Dashboard"  { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "0"; }
     Mod+T           hotkey-overlay-title="Toggle Todo"       { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "3"; }
     Mod+N           hotkey-overlay-title="Toggle Notes"      { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "4"; }
+    Mod+Shift+N     hotkey-overlay-title="Toggle Notif"      { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "2"; }
     Mod+A           hotkey-overlay-title="Toggle Launcher"   { spawn "qs" "ipc" "call" "launcher" "toggle"; }
     Mod+O           hotkey-overlay-title="Random Wallpaper"  { spawn "qs" "ipc" "call" "wallpaper" "random"; }
     Mod+M           hotkey-overlay-title="Battery Popup"     { spawn "qs" "ipc" "call" "battery" "toggle"; }
