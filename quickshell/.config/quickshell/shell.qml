@@ -31,6 +31,10 @@ ShellRoot {
         id: wallpaperManager
     }
 
+    OsdPopup {
+        id: osdPopup
+    }
+
     Lockscreen {
         id: lockscreen
         startLocked: true
