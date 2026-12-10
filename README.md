@@ -64,3 +64,67 @@ niri-dotfiles/
 ├── xdg-desktop-portal/     # Niri screencast portal routing
 ├── xsettingsd/             # XWayland theme settings
 └── yazi/                   # Terminal file manager config
+```
+
+## 🚀 Installation
+
+### 1. Automated Setup via `install.sh` (Recommended)
+
+The `install.sh` script automates the entire deployment on a fresh Arch Linux installation:
+* **📦 Package Installation:** Installs official repository packages (`niri`, `quickshell`, `swayosd`, `pipewire`, `tuned`, `kitty`, `fish`, `neovim`, etc.) via `pacman` and bootstraps `paru` to install AUR packages (`librewolf`, `nordic-theme`).
+* **🔗 Safe Dotfile Symlinking:** Backs up pre-existing configs to `~/.config-backup-<timestamp>`, stows all dotfiles into `$HOME`, and links `quickshell/` while keeping runtime data (`~/.config/quickshell-state`) untracked.
+* **🔐 PAM & Direct Lockscreen Boot:** Configures `/etc/pam.d/quickshell` for lockscreen authentication and sets up `getty@tty1` autologin so boot goes straight into Niri + Quickshell Lockscreen.
+* **⚡ Power & System Services:** Enables `tuned` (`powersave`), `bluetooth`, and `powertop --auto-tune`.
+* **🐟 Default Shell:** Sets `fish` as your default login shell.
+
+Run the script as your normal user (**do not run with `sudo`**; it will prompt for your password when needed):
+
+```sh
+git clone [https://github.com/Zomboy01/dotfiles.git](https://github.com/Zomboy01/dotfiles.git) ~/niri-dotfiles
+cd ~/niri-dotfiles
+chmod +x install.sh
+./install.sh
+```
+
+> **💡 Tip:** If you use LibreWolf, launch it once to generate your profile directory, then re-run `./install.sh` to symlink `userChrome.css` into your profile's `chrome/` folder.
+
+---
+
+### 2. Manual Setup
+
+If you prefer installing components individually:
+
+1. **Install Dependencies (Arch Linux):**
+   ```fish
+   sudo pacman -S --needed \
+     niri quickshell swayosd xwayland-satellite \
+     kitty fish neovim yazi mpv cava bottom fastfetch \
+     xdg-desktop-portal xdg-desktop-portal-gnome \
+     brightnessctl wl-clipboard wireplumber ttf-jetbrains-mono-nerd \
+     tuned powertop stow git
+   ```
+
+2. **Configure PAM for Quickshell Lockscreen:**
+   ```fish
+   printf 'auth include system-auth\n' | sudo tee /etc/pam.d/quickshell
+   ```
+
+3. **Clone & Symlink with GNU Stow:**
+   ```fish
+   git clone [https://github.com/Zomboy01/dotfiles.git](https://github.com/Zomboy01/dotfiles.git) ~/niri-dotfiles
+   cd ~/niri-dotfiles
+
+   rm -f ~/.config/fish/config.fish
+   stow -v --ignore='quickshell|screenshots|assets|docs' */
+
+   mkdir -p ~/.config/quickshell ~/.config/quickshell-state
+   ln -sfn ~/niri-dotfiles/quickshell/shell.qml ~/.config/quickshell/shell.qml
+   ln -sfn ~/niri-dotfiles/quickshell/components ~/.config/quickshell/components
+   ln -sfn ~/.config/quickshell-state ~/.config/quickshell/state
+   ```
+
+4. **Enable System Services:**
+   ```fish
+   sudo systemctl enable --now tuned.service bluetooth.service swayosd-libinput-backend.service
+   sudo tuned-adm profile powersave
+   ```
