@@ -79,28 +79,12 @@ layout {
 // STARTUP & LAYER RULES
 // =========================================================
 spawn-at-startup "quickshell"
-spawn-at-startup "swayosd-server"
-spawn-at-startup "batterynotify"
 
 layer-rule {
     match namespace="^quickshell-wallpaper$"
     place-within-backdrop true
 }
 
-layer-rule {
-    match namespace="^quickshell-bar$"
-    match at-startup=true
-
-    opacity 1.0
-    geometry-corner-radius 10
-
-    shadow {
-        on
-        softness 20
-        spread 5
-        offset x=0 y=3
-    }
-}
 
 // =========================================================
 // WINDOW RULES
@@ -130,7 +114,6 @@ window-rule {
 }
 
 window-rule {
-    match app-id="code"
     match app-id="kitty"
     match app-id="zathura"
     match app-id="ONLYOFFICE"
@@ -155,6 +138,7 @@ window-rule {
 binds {
     // --- Quickshell & System ---
     Mod+Space       hotkey-overlay-title="Toggle Dashboard"  { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "0"; }
+    Mod+Shift+B     hotkey-overlay-title="Toggle Bar"            { spawn "qs" "ipc" "call" "bar" "toggle"; }
     Mod+T           hotkey-overlay-title="Toggle Todo"       { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "3"; }
     Mod+N           hotkey-overlay-title="Toggle Notes"      { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "4"; }
     Mod+Shift+N     hotkey-overlay-title="Toggle Notif"      { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "2"; }
@@ -180,25 +164,25 @@ binds {
     Ctrl+Print      { screenshot-screen; }
     Alt+Print       { screenshot-window; }
 
-    // --- Audio, Brightness & Media ---
-    Alt+F            allow-when-locked=true { spawn "sh" "-c" "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && qs ipc call osd volume"; }
-    Alt+A            allow-when-locked=true { spawn "sh" "-c" "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && qs ipc call osd volume"; }
-    XF86AudioRaiseVolume allow-when-locked=true { spawn "sh" "-c" "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && qs ipc call osd volume"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn "sh" "-c" "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && qs ipc call osd volume"; }
-    XF86AudioMute    allow-when-locked=true { spawn "sh" "-c" "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && qs ipc call osd volume"; }
-    XF86AudioMicMute allow-when-locked=true { spawn "sh" "-c" "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle && qs ipc call osd mic"; }
+// --- Audio, Brightness & Media ---
+    Alt+F                 allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume up & wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    Alt+A                 allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume down & wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
+    XF86AudioRaiseVolume  allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume up & wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    XF86AudioLowerVolume  allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume down & wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
+    XF86AudioMute         allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume mute & wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    XF86AudioMicMute      allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd mic mute & wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
 
-    Alt+D            allow-when-locked=true { spawn "sh" "-c" "brightnessctl set +5% && qs ipc call osd brightness"; }
-    Alt+S            allow-when-locked=true { spawn "sh" "-c" "brightnessctl set 5%- && qs ipc call osd brightness"; }
-    XF86MonBrightnessUp   allow-when-locked=true { spawn "sh" "-c" "brightnessctl set +5% && qs ipc call osd brightness"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "sh" "-c" "brightnessctl set 5%- && qs ipc call osd brightness"; }
+    Alt+D                 allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd brightness up & brightnessctl set +5%"; }
+    Alt+S                 allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd brightness down & brightnessctl set 5%-"; }
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd brightness up & brightnessctl set +5%"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd brightness down & brightnessctl set 5%-"; }
 
-    Alt+Down         allow-when-locked=true { spawn "sh" "-c" "playerctl play-pause && sleep 0.05 && qs ipc call osd media toggle"; }
-    Alt+Page_Down    allow-when-locked=true { spawn "sh" "-c" "playerctl next && qs ipc call osd media next"; }
-    Alt+Page_Up      allow-when-locked=true { spawn "sh" "-c" "playerctl previous && qs ipc call osd media prev"; }
+    Alt+Down              allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd media toggle & playerctl play-pause"; }
+    Alt+Page_Down         allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd media next & playerctl next"; }
+    Alt+Page_Up           allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd media prev & playerctl previous"; }
 
-    Caps_Lock        allow-when-locked=true { spawn "qs" "ipc" "call" "osd" "capslock"; }
-
+    Caps_Lock allow-when-locked=true repeat=false { spawn "qs" "ipc" "call" "osd" "capslock"; }
+    
     // --- Keyboard Backlight (ThinkPad L14 Gen 1) ---
 
     // --- Window & Column Navigation ---

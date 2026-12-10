@@ -17,13 +17,18 @@ PanelWindow {
     property var runHistory: []
 
     readonly property string hiddenFilePath: Quickshell.env("HOME") + "/.config/quickshell/state/hidden_apps.txt"
+    readonly property bool isCommandMode: searchInput.text.trim().startsWith(">")
 
     readonly property var systemEntries: [
-        { name: "Lock Screen", desc: "Lock the current Wayland session", glyph: "󰌾", cmd: ["qs", "ipc", "call", "lock", "lock"] },
-        { name: "Reload Niri Config", desc: "Apply changes in ~/.config/niri/config.kdl", glyph: "󰑓", cmd: ["niri", "msg", "action", "load-config-file"] },
-        { name: "Suspend", desc: "Put the laptop into low-power sleep state", glyph: "󰤄", cmd: ["systemctl", "suspend"] },
-        { name: "Reboot", desc: "Restart Arch Linux", glyph: "󰜉", cmd: ["systemctl", "reboot"] },
-        { name: "Shutdown", desc: "Power off the system completely", glyph: "󰐥", cmd: ["systemctl", "poweroff"] }
+        { name: "Lock Screen", desc: "Lock the current Wayland session", glyph: "󰌾", accent: "#88c0d0", cmd: ["qs", "ipc", "call", "lockscreen", "lock"] },
+        { name: "Reload Quickshell", desc: "Restart Quickshell shell components", glyph: "󰑓", accent: "#a3be8c", cmd: ["sh", "-c", "pkill -x quickshell; nohup quickshell >/dev/null 2>&1 &"] },
+        { name: "Reload Niri Config", desc: "Apply changes in ~/.config/niri/config.kdl", glyph: "󱓞", accent: "#88c0d0", cmd: ["niri", "msg", "action", "load-config-file"] },
+        { name: "Tuned: Powersave", desc: "Switch power profile to battery-saving mode", glyph: "󰌪", accent: "#a3be8c", cmd: ["tuned-adm", "profile", "powersave"] },
+        { name: "Tuned: Balanced", desc: "Switch power profile to balanced performance", glyph: "󰗑", accent: "#81a1c1", cmd: ["tuned-adm", "profile", "balanced"] },
+        { name: "Tuned: Throughput", desc: "Switch power profile to throughput-performance", glyph: "󱐋", accent: "#ebcb8b", cmd: ["tuned-adm", "profile", "throughput-performance"] },
+        { name: "Suspend", desc: "Put the ThinkPad into low-power sleep state", glyph: "󰤄", accent: "#b48ead", cmd: ["systemctl", "suspend"] },
+        { name: "Reboot", desc: "Restart Arch Linux", glyph: "󰜉", accent: "#d08770", cmd: ["systemctl", "reboot"] },
+        { name: "Shutdown", desc: "Power off the system completely", glyph: "󰐥", accent: "#bf616a", cmd: ["systemctl", "poweroff"] }
     ]
 
     anchors {
@@ -48,7 +53,7 @@ PanelWindow {
         let count = visibleTabCount()
         activeTab = (activeTab + delta + count) % count
         resultList.currentIndex = 0
-        if (activeTab === 1 && !searchInput.text.trim().startsWith(">")) {
+        if (activeTab === 1 && !isCommandMode) {
             fileSearchDebounce.restart()
         } else {
             rebuildModel()
@@ -153,15 +158,41 @@ PanelWindow {
         let q = raw.toLowerCase()
         let items = []
 
-        // Quick "> command" mode works from any tab
+        // Quick "> command / action" mode works from any tab
         if (raw.startsWith(">")) {
             let cmdStr = raw.slice(1).trim()
+            let cmdLower = cmdStr.toLowerCase()
+
+            // Matching built-in system actions first
+            for (let i = 0; i < systemEntries.length; i++) {
+                let sys = systemEntries[i]
+                if (cmdStr === "" || sys.name.toLowerCase().includes(cmdLower) || sys.desc.toLowerCase().includes(cmdLower)) {
+                    items.push({
+                        title: sys.name,
+                        subtitle: sys.desc,
+                        iconName: "",
+                        glyph: sys.glyph,
+                        accent: sys.accent || "#ebcb8b",
+                        badge: "ACTION",
+                        appObj: null,
+                        appId: "",
+                        canHide: false,
+                        isHiddenItem: false,
+                        runCmd: "",
+                        cmd: sys.cmd
+                    })
+                }
+            }
+
+            // Custom shell execution option
             if (cmdStr.length > 0) {
                 items.push({
                     title: cmdStr,
-                    subtitle: "Run shell command",
+                    subtitle: "Execute shell command",
                     iconName: "",
                     glyph: "󰆍",
+                    accent: "#ebcb8b",
+                    badge: "SH",
                     appObj: null,
                     appId: "",
                     canHide: false,
@@ -170,15 +201,19 @@ PanelWindow {
                     cmd: ["sh", "-c", cmdStr]
                 })
             }
+
+            // Recent shell history
             for (let i = 0; i < runHistory.length; i++) {
                 let histCmd = runHistory[i]
                 if (histCmd === cmdStr) continue
-                if (cmdStr === "" || histCmd.toLowerCase().includes(cmdStr.toLowerCase())) {
+                if (cmdStr === "" || histCmd.toLowerCase().includes(cmdLower)) {
                     items.push({
                         title: histCmd,
-                        subtitle: "Recent command",
+                        subtitle: "Recent shell command",
                         iconName: "",
                         glyph: "󰋚",
+                        accent: "#88c0d0",
+                        badge: "HIST",
                         appObj: null,
                         appId: "",
                         canHide: false,
@@ -207,6 +242,8 @@ PanelWindow {
                         subtitle: desc,
                         iconName: app.icon || "",
                         glyph: "󰣆",
+                        accent: "#88c0d0",
+                        badge: "",
                         appObj: app,
                         appId: appKey(app),
                         canHide: true,
@@ -228,6 +265,8 @@ PanelWindow {
                     subtitle: path,
                     iconName: "",
                     glyph: "󰈔",
+                    accent: "#81a1c1",
+                    badge: "",
                     appObj: null,
                     appId: "",
                     canHide: false,
@@ -246,6 +285,8 @@ PanelWindow {
                         subtitle: sys.desc,
                         iconName: "",
                         glyph: sys.glyph,
+                        accent: sys.accent || "#88c0d0",
+                        badge: "",
                         appObj: null,
                         appId: "",
                         canHide: false,
@@ -265,9 +306,11 @@ PanelWindow {
                 if (q === "" || app.name.toLowerCase().includes(q) || desc.toLowerCase().includes(q)) {
                     items.push({
                         title: app.name,
-                        subtitle: "Press Enter or Ctrl+X to unhide • " + desc,
+                        subtitle: "Enter or Ctrl+X to restore • " + desc,
                         iconName: app.icon || "",
                         glyph: "󰈈",
+                        accent: "#a3be8c",
+                        badge: "HIDDEN",
                         appObj: app,
                         appId: appKey(app),
                         canHide: false,
@@ -333,7 +376,7 @@ PanelWindow {
             property: "opacity"
             from: 0.0
             to: 1.0
-            duration: 180
+            duration: 160
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
@@ -341,24 +384,24 @@ PanelWindow {
             property: "opacity"
             from: 0.0
             to: 1.0
-            duration: 180
+            duration: 160
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: mainCard
             property: "scale"
-            from: 0.94
+            from: 0.95
             to: 1.0
-            duration: 200
+            duration: 180
             easing.type: Easing.OutBack
-            easing.overshoot: 1.05
+            easing.overshoot: 1.04
         }
         NumberAnimation {
             target: mainCard
             property: "anchors.verticalCenterOffset"
-            from: 18
+            from: 14
             to: 0
-            duration: 200
+            duration: 180
             easing.type: Easing.OutCubic
         }
         onFinished: searchInput.forceActiveFocus()
@@ -371,28 +414,28 @@ PanelWindow {
             target: backdrop
             property: "opacity"
             to: 0.0
-            duration: 140
+            duration: 130
             easing.type: Easing.InCubic
         }
         NumberAnimation {
             target: mainCard
             property: "opacity"
             to: 0.0
-            duration: 140
+            duration: 130
             easing.type: Easing.InCubic
         }
         NumberAnimation {
             target: mainCard
             property: "scale"
-            to: 0.94
-            duration: 140
+            to: 0.95
+            duration: 130
             easing.type: Easing.InCubic
         }
         NumberAnimation {
             target: mainCard
             property: "anchors.verticalCenterOffset"
-            to: 14
-            duration: 140
+            to: 12
+            duration: 130
             easing.type: Easing.InCubic
         }
         onFinished: launcherWindow.isOpen = false
@@ -410,7 +453,7 @@ PanelWindow {
             onStreamFinished: {
                 let lines = text.trim().split("\n").filter(l => l.length > 0 && l !== Quickshell.env("HOME"))
                 launcherWindow.fileResults = lines
-                if (launcherWindow.activeTab === 1 && !searchInput.text.trim().startsWith(">")) {
+                if (launcherWindow.activeTab === 1 && !launcherWindow.isCommandMode) {
                     launcherWindow.rebuildModel()
                 }
             }
@@ -419,7 +462,7 @@ PanelWindow {
 
     Timer {
         id: fileSearchDebounce
-        interval: 180
+        interval: 160
         repeat: false
         onTriggered: {
             fileSearchProc.query = searchInput.text
@@ -446,18 +489,19 @@ PanelWindow {
         id: mainCard
         anchors.centerIn: parent
         anchors.verticalCenterOffset: 0
-        width: 540
-        height: 560
+        width: 550
+        height: 576
         radius: 20
-        color: "#f22e3440"
-        border.width: 1
-        border.color: launcherWindow.editMode ? "#88c0d0" : "#4c566a"
+        color: "#f4242933"
+        border.width: 1.5
+        border.color: launcherWindow.isCommandMode
+                      ? "#ebcb8b"
+                      : (launcherWindow.editMode ? "#a3be8c" : "#4c566a")
         opacity: 0.0
-        scale: 0.94
+        scale: 0.95
 
-        Behavior on border.color { ColorAnimation { duration: 140 } }
+        Behavior on border.color { ColorAnimation { duration: 130 } }
 
-        // Absorb clicks inside card and keep focus on searchInput
         MouseArea {
             anchors.fill: parent
             onClicked: searchInput.forceActiveFocus()
@@ -466,16 +510,20 @@ PanelWindow {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 18
-            spacing: 14
+            spacing: 12
 
             // --- Search Input Pill ---
             Rectangle {
                 Layout.fillWidth: true
                 height: 46
-                radius: 12
-                color: "#3b4252"
+                radius: 13
+                color: "#2e3440"
                 border.width: 1
-                border.color: searchInput.activeFocus ? "#81a1c1" : "#434c5e"
+                border.color: launcherWindow.isCommandMode
+                              ? "#ebcb8b"
+                              : (searchInput.activeFocus ? "#88c0d0" : "#434c5e")
+
+                Behavior on border.color { ColorAnimation { duration: 120 } }
 
                 RowLayout {
                     anchors.fill: parent
@@ -484,8 +532,8 @@ PanelWindow {
                     spacing: 10
 
                     Text {
-                        text: searchInput.text.trim().startsWith(">") ? "󰆍" : "󰍉"
-                        color: "#88c0d0"
+                        text: launcherWindow.isCommandMode ? "󰆍" : "󰍉"
+                        color: launcherWindow.isCommandMode ? "#ebcb8b" : "#88c0d0"
                         font.family: launcherWindow.appFont
                         font.pixelSize: 17
                     }
@@ -498,7 +546,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             text: launcherWindow.editMode
                                   ? "Edit Mode: Ctrl+X to hide/unhide, Ctrl+H to exit"
-                                  : "Search apps, files, or '> cmd' to run..."
+                                  : "Search apps, files, or '> action / cmd'..."
                             color: "#7b88a1"
                             font.family: launcherWindow.appFont
                             font.pixelSize: 13
@@ -520,7 +568,7 @@ PanelWindow {
 
                             onTextChanged: {
                                 resultList.currentIndex = 0
-                                if (launcherWindow.activeTab === 1 && !text.trim().startsWith(">")) {
+                                if (launcherWindow.activeTab === 1 && !launcherWindow.isCommandMode) {
                                     fileSearchDebounce.restart()
                                 } else {
                                     launcherWindow.rebuildModel()
@@ -597,21 +645,21 @@ PanelWindow {
                         }
                     }
 
-                    // Edit mode badge indicator
+                    // Mode badge indicator
                     Rectangle {
                         height: 22
-                        width: editBadgeText.implicitWidth + 14
+                        width: modeBadgeText.implicitWidth + 14
                         radius: 6
-                        color: "#434c5e"
+                        color: "#3b4252"
                         border.width: 1
-                        border.color: "#88c0d0"
-                        visible: launcherWindow.editMode
+                        border.color: launcherWindow.isCommandMode ? "#ebcb8b" : "#a3be8c"
+                        visible: launcherWindow.isCommandMode || launcherWindow.editMode
 
                         Text {
-                            id: editBadgeText
+                            id: modeBadgeText
                             anchors.centerIn: parent
-                            text: "EDIT"
-                            color: "#88c0d0"
+                            text: launcherWindow.isCommandMode ? "CMD" : "EDIT"
+                            color: launcherWindow.isCommandMode ? "#ebcb8b" : "#a3be8c"
                             font.family: launcherWindow.appFont
                             font.pixelSize: 10
                             font.bold: true
@@ -620,195 +668,290 @@ PanelWindow {
                 }
             }
 
-            // --- Category Filter Pills ---
-            Row {
-                spacing: 8
-
-                Repeater {
-                    model: launcherWindow.tabs
-                    Rectangle {
-                        height: 30
-                        width: tabLabel.implicitWidth + 24
-                        radius: 10
-                        visible: index !== 3 || launcherWindow.editMode
-                        color: launcherWindow.activeTab === index
-                               ? "#4c566a"
-                               : (tabMouse.containsMouse ? "#434c5e" : "#3b4252")
-                        border.width: launcherWindow.activeTab === index ? 1 : 0
-                        border.color: "#88c0d0"
-                        Behavior on color { ColorAnimation { duration: 110 } }
-
-                        Text {
-                            id: tabLabel
-                            anchors.centerIn: parent
-                            text: index === 3 && launcherWindow.hiddenApps.length > 0
-                                  ? modelData + " (" + launcherWindow.hiddenApps.length + ")"
-                                  : modelData
-                            color: launcherWindow.activeTab === index ? "#88c0d0" : "#d8dee9"
-                            font.family: launcherWindow.appFont
-                            font.pixelSize: 12
-                            font.bold: launcherWindow.activeTab === index
-                        }
-
-                        MouseArea {
-                            id: tabMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                launcherWindow.activeTab = index
-                                resultList.currentIndex = 0
-                                if (index === 1 && !searchInput.text.trim().startsWith(">")) {
-                                    fileSearchDebounce.restart()
-                                } else {
-                                    launcherWindow.rebuildModel()
-                                }
-                                searchInput.forceActiveFocus()
-                            }
-                        }
-                    }
-                }
-            }
-
-            // --- Vertical Results List ---
-            ListView {
-                id: resultList
+            // --- Category Filter Pills + Match Count ---
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                spacing: 4
-                highlightFollowsCurrentItem: true
-                highlightMoveDuration: 90
 
-                delegate: Rectangle {
-                    id: rowDelegate
-                    readonly property bool isSelected: index === resultList.currentIndex
-                    width: resultList.width
-                    height: 56
-                    radius: 14
-                    color: "transparent"
+                Row {
+                    spacing: 8
 
-                    // Highlight pill for active keyboard/mouse selection
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 14
-                        visible: rowDelegate.isSelected
-                        border.width: 1
-                        border.color: "#88c0d0"
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: "#4c566a" }
-                            GradientStop { position: 0.5; color: "#434c5e" }
-                            GradientStop { position: 1.0; color: "#4c566a" }
-                        }
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 12
-
-                        Item {
-                            width: 34
-                            height: 34
-
-                            Image {
-                                id: appIconImg
-                                anchors.fill: parent
-                                source: modelData.iconName !== "" ? Quickshell.iconPath(modelData.iconName, true) : ""
-                                sourceSize.width: 34
-                                sourceSize.height: 34
-                                visible: status === Image.Ready
-                            }
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: 9
-                                color: "#3b4252"
-                                visible: !appIconImg.visible
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData.glyph
-                                    color: "#88c0d0"
-                                    font.family: launcherWindow.appFont
-                                    font.pixelSize: 17
-                                }
-                            }
-                        }
-
-                        Column {
-                            Layout.fillWidth: true
-                            spacing: 2
-
-                            Text {
-                                width: parent.width
-                                text: modelData.title
-                                color: rowDelegate.isSelected ? "#88c0d0" : "#eceff4"
-                                font.family: launcherWindow.appFont
-                                font.pixelSize: 13
-                                font.bold: true
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                width: parent.width
-                                text: modelData.subtitle
-                                color: rowDelegate.isSelected ? "#eceff4" : "#8f9bb3"
-                                font.family: launcherWindow.appFont
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        // Hide / Unhide Action Button (only shown in Edit Mode)
+                    Repeater {
+                        model: launcherWindow.tabs
                         Rectangle {
-                            width: 30
                             height: 30
-                            radius: 8
-                            visible: launcherWindow.editMode && (modelData.canHide || modelData.isHiddenItem)
-                            color: actionBtnMouse.containsMouse ? "#5e81ac" : "#3b4252"
-                            Behavior on color { ColorAnimation { duration: 100 } }
+                            width: tabLabel.implicitWidth + 24
+                            radius: 10
+                            visible: (index !== 3 || launcherWindow.editMode) && !launcherWindow.isCommandMode
+                            color: launcherWindow.activeTab === index
+                                   ? "#3b4252"
+                                   : (tabMouse.containsMouse ? "#353c4a" : "#2e3440")
+                            border.width: launcherWindow.activeTab === index ? 1 : 0
+                            border.color: "#88c0d0"
+                            Behavior on color { ColorAnimation { duration: 110 } }
 
                             Text {
+                                id: tabLabel
                                 anchors.centerIn: parent
-                                text: modelData.isHiddenItem ? "󰈈" : "󰈉"
-                                color: modelData.isHiddenItem ? "#a3be8c" : "#d8dee9"
+                                text: index === 3 && launcherWindow.hiddenApps.length > 0
+                                      ? modelData + " (" + launcherWindow.hiddenApps.length + ")"
+                                      : modelData
+                                color: launcherWindow.activeTab === index ? "#88c0d0" : "#d8dee9"
                                 font.family: launcherWindow.appFont
-                                font.pixelSize: 15
+                                font.pixelSize: 12
+                                font.bold: launcherWindow.activeTab === index
                             }
 
                             MouseArea {
-                                id: actionBtnMouse
+                                id: tabMouse
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (modelData.isHiddenItem) launcherWindow.unhideApp(modelData.appId)
-                                    else launcherWindow.hideApp(modelData.appId)
+                                    launcherWindow.activeTab = index
+                                    resultList.currentIndex = 0
+                                    if (index === 1 && !launcherWindow.isCommandMode) {
+                                        fileSearchDebounce.restart()
+                                    } else {
+                                        launcherWindow.rebuildModel()
+                                    }
                                     searchInput.forceActiveFocus()
                                 }
                             }
                         }
                     }
 
-                    MouseArea {
-                        id: rowHover
-                        anchors.fill: parent
-                        anchors.rightMargin: (launcherWindow.editMode && (modelData.canHide || modelData.isHiddenItem)) ? 46 : 0
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onEntered: resultList.currentIndex = index
-                        onClicked: mouse => {
-                            if (mouse.button === Qt.RightButton && launcherWindow.editMode && modelData.canHide) {
-                                launcherWindow.hideApp(modelData.appId)
-                                searchInput.forceActiveFocus()
-                            } else if (mouse.button === Qt.LeftButton) {
-                                launcherWindow.launchEntry(modelData)
+                    Text {
+                        visible: launcherWindow.isCommandMode
+                        height: 30
+                        verticalAlignment: Text.AlignVCenter
+                        text: "Quick Actions & Shell Runner"
+                        color: "#ebcb8b"
+                        font.family: launcherWindow.appFont
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                    text: resultList.count + (resultList.count === 1 ? " item" : " items")
+                    color: "#7b88a1"
+                    font.family: launcherWindow.appFont
+                    font.pixelSize: 11
+                }
+            }
+
+            // --- Vertical Results List ---
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                ListView {
+                    id: resultList
+                    anchors.fill: parent
+                    clip: true
+                    spacing: 5
+                    highlightFollowsCurrentItem: true
+                    highlightMoveDuration: 80
+                    visible: count > 0
+
+                    delegate: Rectangle {
+                        id: rowDelegate
+                        readonly property bool isSelected: index === resultList.currentIndex
+                        readonly property string itemAccent: modelData.accent || "#88c0d0"
+                        width: resultList.width
+                        height: 56
+                        radius: 13
+                        color: isSelected ? "#3b4252" : "#2e3440"
+                        border.width: isSelected ? 1 : 0
+                        border.color: rowDelegate.itemAccent
+
+                        Behavior on color { ColorAnimation { duration: 90 } }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 12
+
+                            Rectangle {
+                                width: 36
+                                height: 36
+                                radius: 10
+                                color: "#242933"
+
+                                Image {
+                                    id: appIconImg
+                                    anchors.centerIn: parent
+                                    width: 24
+                                    height: 24
+                                    source: modelData.iconName !== "" ? Quickshell.iconPath(modelData.iconName, true) : ""
+                                    sourceSize.width: 24
+                                    sourceSize.height: 24
+                                    visible: status === Image.Ready
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: !appIconImg.visible
+                                    text: modelData.glyph
+                                    color: rowDelegate.itemAccent
+                                    font.family: launcherWindow.appFont
+                                    font.pixelSize: 16
+                                }
+                            }
+
+                            Column {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                Text {
+                                    width: parent.width
+                                    text: modelData.title
+                                    color: rowDelegate.isSelected ? rowDelegate.itemAccent : "#eceff4"
+                                    font.family: launcherWindow.appFont
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: modelData.subtitle
+                                    color: rowDelegate.isSelected ? "#d8dee9" : "#7b88a1"
+                                    font.family: launcherWindow.appFont
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            // Optional category/command pill badge
+                            Rectangle {
+                                visible: (modelData.badge || "").length > 0 && !launcherWindow.editMode
+                                height: 20
+                                width: rowBadge.implicitWidth + 12
+                                radius: 6
+                                color: "#242933"
+                                border.width: 1
+                                border.color: rowDelegate.itemAccent
+
+                                Text {
+                                    id: rowBadge
+                                    anchors.centerIn: parent
+                                    text: modelData.badge || ""
+                                    color: rowDelegate.itemAccent
+                                    font.family: launcherWindow.appFont
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                }
+                            }
+
+                            // Hide / Unhide Action Button (only shown in Edit Mode)
+                            Rectangle {
+                                width: 30
+                                height: 30
+                                radius: 8
+                                visible: launcherWindow.editMode && (modelData.canHide || modelData.isHiddenItem)
+                                color: actionBtnMouse.containsMouse ? "#5e81ac" : "#242933"
+                                Behavior on color { ColorAnimation { duration: 100 } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData.isHiddenItem ? "󰈈" : "󰈉"
+                                    color: modelData.isHiddenItem ? "#a3be8c" : "#d8dee9"
+                                    font.family: launcherWindow.appFont
+                                    font.pixelSize: 15
+                                }
+
+                                MouseArea {
+                                    id: actionBtnMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (modelData.isHiddenItem) launcherWindow.unhideApp(modelData.appId)
+                                        else launcherWindow.hideApp(modelData.appId)
+                                        searchInput.forceActiveFocus()
+                                    }
+                                }
                             }
                         }
+
+                        MouseArea {
+                            id: rowHover
+                            anchors.fill: parent
+                            anchors.rightMargin: (launcherWindow.editMode && (modelData.canHide || modelData.isHiddenItem)) ? 46 : 0
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onEntered: resultList.currentIndex = index
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton && launcherWindow.editMode && modelData.canHide) {
+                                    launcherWindow.hideApp(modelData.appId)
+                                    searchInput.forceActiveFocus()
+                                } else if (mouse.button === Qt.LeftButton) {
+                                    launcherWindow.launchEntry(modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Clean empty state when no results match
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 8
+                    visible: resultList.count === 0
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: launcherWindow.activeTab === 3 ? "󰈉" : "󰍉"
+                        color: "#4c566a"
+                        font.family: launcherWindow.appFont
+                        font.pixelSize: 28
+                    }
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: launcherWindow.activeTab === 3
+                              ? "No hidden applications"
+                              : "No matching results"
+                        color: "#7b88a1"
+                        font.family: launcherWindow.appFont
+                        font.pixelSize: 12
+                    }
+                }
+            }
+
+            // --- Subtle Keyboard Shortcut Footer ---
+            Rectangle {
+                Layout.fillWidth: true
+                height: 26
+                radius: 8
+                color: "#2e3440"
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    spacing: 12
+
+                    Text {
+                        text: "Tab: Switch  •  >: Actions/Cmd  •  Ctrl+H: Edit"
+                        color: "#7b88a1"
+                        font.family: launcherWindow.appFont
+                        font.pixelSize: 10
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        text: "Enter: Launch"
+                        color: "#88c0d0"
+                        font.family: launcherWindow.appFont
+                        font.pixelSize: 10
+                        font.bold: true
                     }
                 }
             }

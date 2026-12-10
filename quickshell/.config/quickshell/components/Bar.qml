@@ -344,8 +344,13 @@ PanelWindow {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton) {
+                        if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
+                    } else {
+                        Quickshell.execDetached(["qs", "ipc", "call", "audio", "toggle"])
+                    }
                 }
                 onWheel: wheel => {
                     if (root.sink?.audio) {

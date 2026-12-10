@@ -23,6 +23,11 @@ Scope {
     readonly property string kbdHwChangedPath: kbdBasePath + "/brightness_hw_changed"
     readonly property string kbdBrightnessPath: kbdBasePath + "/brightness"
     readonly property string kbdMaxPath: kbdBasePath + "/max_brightness"
+    readonly property string capsLedPath: "/sys/class/leds/input4::capslock/brightness"
+
+    function clampPct(val) {
+        return Math.max(0, Math.min(100, Math.round(val)))
+    }
 
     function showOsd() {
         hideTimer.restart()
@@ -48,20 +53,45 @@ Scope {
         osdRoot.showOsd()
     }
 
-    function triggerVolume() {
+    function applyCapsState(rawState) {
+        let val = parseInt(String(rawState || "").trim(), 10)
+        osdRoot.capsOn = (!isNaN(val) && val > 0)
+        osdRoot.kind = "capslock"
+        osdRoot.showOsd()
+    }
+
+    function triggerVolume(deltaPct, toggleMuteFlag) {
         kind = "volume"
+        if (toggleMuteFlag) {
+            muted = !muted
+        } else {
+            muted = false
+            if (typeof deltaPct === "number") {
+                percent = clampPct(percent + deltaPct)
+            }
+        }
+        showOsd()
         volProbe.running = false
         volProbe.running = true
     }
 
-    function triggerMic() {
+    function triggerMic(toggleMuteFlag) {
         kind = "mic"
+        if (toggleMuteFlag) {
+            muted = !muted
+        }
+        showOsd()
         micProbe.running = false
         micProbe.running = true
     }
 
-    function triggerBrightness() {
+    function triggerBrightness(deltaPct) {
         kind = "brightness"
+        muted = false
+        if (typeof deltaPct === "number") {
+            percent = clampPct(percent + deltaPct)
+        }
+        showOsd()
         brightProbe.running = false
         brightProbe.running = true
     }
@@ -86,28 +116,86 @@ Scope {
             showOsd()
             return
         }
+        mediaIcon = (mediaIcon === "󰐊") ? "󰏤" : "󰐊"
+        if (mediaText.length === 0) {
+            mediaText = "Playback"
+        }
+        showOsd()
         mediaProbe.running = false
         mediaProbe.running = true
     }
 
     function triggerCapsLock() {
         kind = "capslock"
-        capsProbe.running = false
-        capsProbe.running = true
+        capsDelayTimer.restart()
     }
 
     IpcHandler {
         target: "osd"
-        function volume(): void { osdRoot.triggerVolume() }
-        function mic(): void { osdRoot.triggerMic() }
-        function brightness(): void { osdRoot.triggerBrightness() }
+        function volume(arg: string): void {
+            if (arg === "up") osdRoot.triggerVolume(5, false)
+            else if (arg === "down") osdRoot.triggerVolume(-5, false)
+            else if (arg === "mute") osdRoot.triggerVolume(0, true)
+            else osdRoot.triggerVolume(undefined, false)
+        }
+        function mic(arg: string): void {
+            osdRoot.triggerMic(arg === "mute")
+        }
+        function brightness(arg: string): void {
+            if (arg === "up") osdRoot.triggerBrightness(5)
+            else if (arg === "down") osdRoot.triggerBrightness(-5)
+            else osdRoot.triggerBrightness(undefined)
+        }
         function kbd(): void { osdRoot.triggerKbd() }
         function media(action: string): void { osdRoot.triggerMedia(action) }
         function capslock(): void { osdRoot.triggerCapsLock() }
     }
 
     // =========================================================
-    // PRIMARY: Watch /sys/class/leds/tpacpi::kbd_backlight/brightness_hw_changed
+    // CAPS LOCK: Watch input4::capslock/brightness & probe directly
+    // =========================================================
+    FileView {
+        id: capsLedFile
+        path: osdRoot.capsLedPath
+        watchChanges: true
+        blockWrites: true
+
+        onLoaded: {
+            let val = parseInt(text().trim(), 10)
+            osdRoot.capsOn = (!isNaN(val) && val > 0)
+            if (osdRoot.kind === "capslock") {
+                osdRoot.showOsd()
+            }
+        }
+
+        onFileChanged: {
+            capsLedFile.reload()
+        }
+    }
+
+    Timer {
+        id: capsDelayTimer
+        interval: 50
+        repeat: false
+        onTriggered: {
+            capsLedFile.reload()
+            capsProbe.running = false
+            capsProbe.running = true
+        }
+    }
+
+    Process {
+        id: capsProbe
+        command: ["cat", osdRoot.capsLedPath]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                osdRoot.applyCapsState(text())
+            }
+        }
+    }
+
+    // =========================================================
+    // KEYBOARD BACKLIGHT: Watch /sys/class/leds/tpacpi::kbd_backlight/brightness_hw_changed
     // =========================================================
     FileView {
         id: kbdMaxFile
@@ -150,14 +238,13 @@ Scope {
             kbdBrightnessFile.reload()
         }
 
-        onLoadFailed: error => {
+        onLoadFailed: {
             osdRoot.hwWatcherHealthy = false
         }
     }
 
     // =========================================================
     // FALLBACK: Monitor upower --monitor-detail for kbd_backlight changes
-    // (Active when brightness_hw_changed is unavailable or silent on sysfs)
     // =========================================================
     Process {
         id: upowerKbdFallback
@@ -182,7 +269,7 @@ Scope {
 
     Timer {
         id: kbdDebounce
-        interval: 40
+        interval: 20
         repeat: false
         onTriggered: osdRoot.triggerKbd()
     }
@@ -199,28 +286,30 @@ Scope {
 
     Process {
         id: volProbe
-        command: ["sh", "-c", "wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo 'Volume: 0.00'"]
+        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let out = text.trim()
                 osdRoot.muted = out.indexOf("[MUTED]") !== -1
                 let m = out.match(/([0-9]+\.[0-9]+)/)
-                osdRoot.percent = m ? Math.round(parseFloat(m[1]) * 100) : 0
-                osdRoot.showOsd()
+                if (m) {
+                    osdRoot.percent = Math.round(parseFloat(m[1]) * 100)
+                }
             }
         }
     }
 
     Process {
         id: micProbe
-        command: ["sh", "-c", "wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null || echo 'Volume: 0.00'"]
+        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let out = text.trim()
                 osdRoot.muted = out.indexOf("[MUTED]") !== -1
                 let m = out.match(/([0-9]+\.[0-9]+)/)
-                osdRoot.percent = m ? Math.round(parseFloat(m[1]) * 100) : 0
-                osdRoot.showOsd()
+                if (m) {
+                    osdRoot.percent = Math.round(parseFloat(m[1]) * 100)
+                }
             }
         }
     }
@@ -229,16 +318,21 @@ Scope {
         id: brightProbe
         command: [
             "sh", "-c",
-            "cur=$(brightnessctl get 2>/dev/null || echo 0); " +
-            "max=$(brightnessctl max 2>/dev/null || echo 100); " +
-            "awk -v c=\"$cur\" -v m=\"$max\" 'BEGIN{ if (m>0) printf \"%d\", (c*100)/m; else print 0 }'"
+            "d=$(ls -d /sys/class/backlight/* 2>/dev/null | head -n1); " +
+            "if [ -n \"$d\" ]; then " +
+            "  c=$(cat \"$d/brightness\"); m=$(cat \"$d/max_brightness\"); " +
+            "  [ \"$m\" -gt 0 ] && echo $((c * 100 / m)) || brightnessctl -m | awk -F, '{gsub(/%/,\"\",$4); print $4}'; " +
+            "else " +
+            "  brightnessctl -m | awk -F, '{gsub(/%/,\"\",$4); print $4}'; " +
+            "fi"
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 let v = parseInt(text.trim())
-                osdRoot.percent = isNaN(v) ? 0 : v
+                if (!isNaN(v)) {
+                    osdRoot.percent = v
+                }
                 osdRoot.muted = false
-                osdRoot.showOsd()
             }
         }
     }
@@ -274,21 +368,6 @@ Scope {
                 let title = parts.slice(1).join("|").trim()
                 osdRoot.mediaIcon = (status === "Playing") ? "󰐊" : "󰏤"
                 osdRoot.mediaText = title.length > 0 ? title : status
-                osdRoot.showOsd()
-            }
-        }
-    }
-
-    Process {
-        id: capsProbe
-        command: [
-            "sh", "-c",
-            "sleep 0.04; cat /sys/class/leds/input*::capslock/brightness 2>/dev/null | grep -q 1 && echo 1 || echo 0"
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                osdRoot.capsOn = (text.trim() === "1")
-                osdRoot.showOsd()
             }
         }
     }
@@ -330,14 +409,14 @@ Scope {
 
             ParallelAnimation {
                 id: openAnim
-                NumberAnimation { target: pill; property: "opacity"; from: 0.0; to: 1.0; duration: 140; easing.type: Easing.OutCubic }
-                NumberAnimation { target: pill; property: "scale"; from: 0.94; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
+                NumberAnimation { target: pill; property: "opacity"; from: 0.0; to: 1.0; duration: 110; easing.type: Easing.OutCubic }
+                NumberAnimation { target: pill; property: "scale"; from: 0.94; to: 1.0; duration: 120; easing.type: Easing.OutCubic }
             }
 
             ParallelAnimation {
                 id: closeAnim
-                NumberAnimation { target: pill; property: "opacity"; to: 0.0; duration: 150; easing.type: Easing.InCubic }
-                NumberAnimation { target: pill; property: "scale"; to: 0.94; duration: 150; easing.type: Easing.InCubic }
+                NumberAnimation { target: pill; property: "opacity"; to: 0.0; duration: 130; easing.type: Easing.InCubic }
+                NumberAnimation { target: pill; property: "scale"; to: 0.94; duration: 130; easing.type: Easing.InCubic }
                 onFinished: osdRoot.isOpen = false
             }
 
@@ -383,7 +462,7 @@ Scope {
                             if (osdRoot.kind === "brightness" || osdRoot.kind === "kbd") return "#ebcb8b"
                             return osdRoot.muted ? "#bf616a" : "#88c0d0"
                         }
-                        Behavior on width { NumberAnimation { duration: 70 } }
+                        Behavior on width { NumberAnimation { duration: 40 } }
                     }
                 }
 

@@ -31,8 +31,9 @@ Scope {
     ]
     property string pendingPowerId: ""
 
-    readonly property int idleLockSeconds: 300
-    readonly property int idleDpmsSeconds: 360
+    readonly property int idleLockSeconds: 40
+    readonly property int idleDpmsSeconds: 60
+    readonly property int idleSuspendSeconds: 180 
     property bool monitorsOff: false
 
     Component.onCompleted: {
@@ -114,6 +115,11 @@ Scope {
         unlockFailsafe.restart()
     }
 
+    function toggle() {
+        if (locked) unlock()
+        else lock()
+    }
+
     function powerOffMonitors() {
         if (!locked || monitorsOff) return
         monitorsOff = true
@@ -124,6 +130,10 @@ Scope {
         if (!monitorsOff) return
         monitorsOff = false
         Quickshell.execDetached(["niri", "msg", "action", "power-on-monitors"])
+    }
+
+    function suspendSystem() {
+        Quickshell.execDetached(["systemctl", "suspend"])
     }
 
     function submitPassword() {
@@ -167,6 +177,25 @@ Scope {
         target: "lockscreen"
         function lock() { lockRoot.lock() }
         function unlock() { lockRoot.unlock() }
+        function toggle() { lockRoot.toggle() }
+    }
+
+    // Auto-lock on laptop lid close or system sleep via systemd-logind D-Bus signals
+    Process {
+        id: lidMonitor
+        running: true
+        command: [
+            "sh", "-c",
+            "gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 | " +
+            "awk '/PrepareForSleep.*true/ || /LidClosed.*true/ { print \"LOCK\"; fflush(); }'"
+        ]
+        stdout: SplitParser {
+            onRead: data => {
+                if (data.trim() === "LOCK") {
+                    lockRoot.lock()
+                }
+            }
+        }
     }
 
     Process {
@@ -248,6 +277,15 @@ Scope {
                 lockRoot.powerOffMonitors()
             } else if (!isIdle) {
                 lockRoot.wakeMonitors()
+            }
+        }
+    }
+
+    IdleMonitor {
+        timeout: lockRoot.idleSuspendSeconds
+        onIsIdleChanged: {
+            if (isIdle) {
+                lockRoot.suspendSystem()
             }
         }
     }

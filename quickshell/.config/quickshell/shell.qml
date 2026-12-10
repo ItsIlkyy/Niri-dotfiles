@@ -5,7 +5,6 @@ import Quickshell.Services.Notifications
 import "components"
 import "components/bar"
 import "components/dashboard"
-import "components/wifi"
 
 ShellRoot {
     id: root
@@ -27,12 +26,21 @@ ShellRoot {
     // =========================================================
     // COMPONENTS
     // =========================================================
+    AudioPopup {
+        id: audioPopup
+        appFont: root.appFont
+    }
+
     Wallpaper {
         id: wallpaperManager
     }
 
     OsdPopup {
         id: osdPopup
+    }
+
+    BatteryMonitor {
+        id: batteryMonitor
     }
 
     Lockscreen {
@@ -50,6 +58,8 @@ ShellRoot {
         onToggleBattery: batteryPopup.toggle()
         onToggleWifi: wifiPopup.toggle()
         onToggleDashboard: dashboardPopup.toggle()
+        visible: root.barVisible
+
     }
 
     TimePopup {
@@ -87,6 +97,14 @@ ShellRoot {
     // =========================================================
     // IPC HANDLERS
     // =========================================================
+    IpcHandler {
+        target: "audio"
+
+        function toggle(): void {
+            audioPopup.toggle()
+        }
+    }
+
     IpcHandler {
         target: "dashboard"
 
@@ -148,6 +166,15 @@ ShellRoot {
 
         function toggle(): void {
             wifiPopup.toggle()
+        }
+    }
+    
+    property bool barVisible: true
+    IpcHandler {
+        target: "bar"
+
+        function toggle(): void {
+            barVisible = !barVisible
         }
     }
 }
