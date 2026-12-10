@@ -26,7 +26,7 @@ Minimal, keyboard-driven Arch Linux desktop configuration built around the **Nir
 
 ## ✨ Quickshell Highlights
 
-* **Top Bar & Popups (`Bar.qml`):** Integrated workspace/status bar with interactive **Battery**, **Time/Calendar**, **System Tray**, and **Wi-Fi** popups.
+* **Left Bar & Popups (`Bar.qml`):** Integrated workspace/status bar with interactive **Battery**, **Time/Calendar**, **System Tray**, and **Wi-Fi** popups.
 * **5-Tab Dashboard (`Dashboard.qml`):** Keyboard-navigable (`Tab` / `Alt+1..5`) overlay featuring:
   * **Control Center:** Quick toggles (Wi-Fi, DND, Night Light, `tuned` power profiles), PipeWire volume & brightness sliders, and session power controls.
   * **System Monitor:** Live hardware and resource telemetry.
