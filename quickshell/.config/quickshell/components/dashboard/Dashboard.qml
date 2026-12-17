@@ -12,7 +12,9 @@ PanelWindow {
     property bool isOpen: false
     property int activeTab: 0
     property bool doNotDisturb: false
+    property bool keepScreenOn: false
     property var notifServer: null
+    signal toggleKeepScreenOn()
 
     readonly property var navItems: [
         { title: "Control Center", icon: "󰋜", accent: "#88c0d0" },
@@ -418,7 +420,9 @@ PanelWindow {
                                 isActive: dashWindow.visible && dashWindow.activeTab === 0
                                 appFont: dashWindow.appFont
                                 doNotDisturb: dashWindow.doNotDisturb
+                                keepScreenOn: dashWindow.keepScreenOn
                                 onToggleDnd: dashWindow.doNotDisturb = !dashWindow.doNotDisturb
+                                onToggleKeepScreenOn: dashWindow.toggleKeepScreenOn()
                                 onRequestClose: dashWindow.close()
                             }
 

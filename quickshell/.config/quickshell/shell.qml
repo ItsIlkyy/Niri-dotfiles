@@ -9,6 +9,10 @@ import "components/dashboard"
 ShellRoot {
     id: root
 
+    property string appFont: "FiraCode Nerd Font"
+    property bool barVisible: true
+    property bool keepScreenOn: false
+
     // =========================================================
     // SHARED NOTIFICATION SERVER
     // =========================================================
@@ -26,6 +30,11 @@ ShellRoot {
     // =========================================================
     // COMPONENTS
     // =========================================================
+    BluetoothPopup {
+        id: bluetoothPopup
+        appFont: root.appFont
+    }
+
     AudioPopup {
         id: audioPopup
         appFont: root.appFont
@@ -46,6 +55,7 @@ ShellRoot {
     Lockscreen {
         id: lockscreen
         startLocked: true
+        keepScreenOn: root.keepScreenOn
     }
 
     Bar {
@@ -53,13 +63,14 @@ ShellRoot {
         trayOpen: trayDrawer.isOpen
         batteryOpen: batteryPopup.isOpen
         wifiOpen: wifiPopup.isOpen
+        bluetoothOpen: bluetoothPopup.isOpen
         onOpenTimeTab: tabIndex => timePopup.openWithTab(tabIndex)
         onToggleTray: trayDrawer.toggle()
         onToggleBattery: batteryPopup.toggle()
         onToggleWifi: wifiPopup.toggle()
+        onToggleBluetooth: bluetoothPopup.toggle()
         onToggleDashboard: dashboardPopup.toggle()
         visible: root.barVisible
-
     }
 
     TimePopup {
@@ -78,6 +89,8 @@ ShellRoot {
     property var dashboardPopup: Dashboard {
         id: dash
         notifServer: sharedNotifServer
+        keepScreenOn: root.keepScreenOn
+        onToggleKeepScreenOn: root.keepScreenOn = !root.keepScreenOn
     }
 
     NotifPopups {
@@ -102,6 +115,14 @@ ShellRoot {
 
         function toggle(): void {
             audioPopup.toggle()
+        }
+    }
+
+    IpcHandler {
+        target: "awake"
+
+        function toggle(): void {
+            root.keepScreenOn = !root.keepScreenOn
         }
     }
 
@@ -168,13 +189,20 @@ ShellRoot {
             wifiPopup.toggle()
         }
     }
-    
-    property bool barVisible: true
+
+    IpcHandler {
+        target: "bluetooth"
+
+        function toggle(): void {
+            bluetoothPopup.toggle()
+        }
+    }
+
     IpcHandler {
         target: "bar"
 
         function toggle(): void {
-            barVisible = !barVisible
+            root.barVisible = !root.barVisible
         }
     }
 }

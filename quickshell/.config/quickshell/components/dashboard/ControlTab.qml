@@ -11,19 +11,20 @@ FocusScope {
     property string appFont: "FiraCode Nerd Font"
     property bool isActive: false
     property bool doNotDisturb: false
+    property bool keepScreenOn: false
     signal toggleDnd()
+    signal toggleKeepScreenOn()
     signal requestClose()
 
     property string uptimeStr: "..."
     property int brightPercent: 50
-    property bool wifiOn: true
-    property bool btOn: false
+    property bool bluetoothOn: true
     property int pendingPowerIdx: -1 // 11: Suspend, 12: Reboot, 13: Power Off
 
     // Keyboard focus map:
     // 0: Prev | 1: Play/Pause | 2: Next
     // 3: Volume Slider | 4: Brightness Slider
-    // 5: Wi-Fi | 6: Bluetooth | 7: DND
+    // 5: Bluetooth | 6: Keep Screen On | 7: DND
     // 8: Wallpapers | 9: Screenshot | 10: Lock
     // 11: Suspend | 12: Reboot | 13: Power Off
     property int focusIdx: 5
@@ -96,12 +97,11 @@ FocusScope {
             if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
         } else if (focusIdx === 5) {
             root.clearPendingPower()
-            root.wifiOn = !root.wifiOn
-            Quickshell.execDetached(["nmcli", "radio", "wifi", root.wifiOn ? "on" : "off"])
+            root.bluetoothOn = !root.bluetoothOn
+            Quickshell.execDetached(["bluetoothctl", "power", root.bluetoothOn ? "on" : "off"])
         } else if (focusIdx === 6) {
             root.clearPendingPower()
-            root.btOn = !root.btOn
-            Quickshell.execDetached(["bluetoothctl", "power", root.btOn ? "on" : "off"])
+            root.toggleKeepScreenOn()
         } else if (focusIdx === 7) {
             root.clearPendingPower()
             root.toggleDnd()
@@ -203,19 +203,19 @@ FocusScope {
             "sh", "-c",
             "up=$(uptime -p 2>/dev/null | sed 's/^up //'); " +
             "bri=$(brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4}'); " +
-            "wifi=$(nmcli radio wifi 2>/dev/null || echo enabled); " +
-            "bt=$(bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && echo 1 || echo 0); " +
-            "printf '%s|%s|%s|%s\\n' \"$up\" \"$bri\" \"$wifi\" \"$bt\""
+            "bt=$(bluetoothctl show 2>/dev/null | awk '/Powered:/ {print $2}'); " +
+            "printf '%s|%s|%s\\n' \"$up\" \"$bri\" \"$bt\""
         ]
         stdout: SplitParser {
             onRead: data => {
                 let p = data.trim().split("|")
-                if (p.length >= 4) {
+                if (p.length >= 3) {
                     if (p[0]) root.uptimeStr = p[0]
                     let b = parseInt(p[1])
                     if (!isNaN(b)) root.brightPercent = b
-                    root.wifiOn = (p[2] === "enabled")
-                    root.btOn = (p[3] === "1")
+                    if (p[2] === "yes" || p[2] === "no") {
+                        root.bluetoothOn = (p[2] === "yes")
+                    }
                 }
             }
         }
@@ -259,14 +259,14 @@ FocusScope {
             Layout.maximumHeight: 144
             spacing: 10
 
-            // System Card
+            // System Card (Airy Monitor-style slate + cyan/green accents)
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: 12
-                color: "#2e3440"
+                color: "#363e4d"
                 border.width: 1
-                border.color: "#434c5e"
+                border.color: "#526078"
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -281,7 +281,7 @@ FocusScope {
                             width: 48
                             height: 48
                             radius: 12
-                            color: "#242933"
+                            color: "#434d61"
                             border.width: 1
                             border.color: "#88c0d0"
 
@@ -313,7 +313,7 @@ FocusScope {
                             }
                             Text {
                                 text: "ThinkPad L14 Gen 1"
-                                color: "#8f9bb3"
+                                color: "#aab6cc"
                                 font.family: root.appFont
                                 font.pixelSize: 10
                             }
@@ -326,9 +326,9 @@ FocusScope {
                         Layout.fillWidth: true
                         height: 28
                         radius: 8
-                        color: "#242933"
+                        color: "#3e4859"
                         border.width: 1
-                        border.color: "#3b4252"
+                        border.color: "#6b8a76"
 
                         RowLayout {
                             anchors.fill: parent
@@ -345,7 +345,7 @@ FocusScope {
                             Text {
                                 Layout.fillWidth: true
                                 text: "Uptime: " + root.uptimeStr
-                                color: "#d8dee9"
+                                color: "#e5e9f0"
                                 font.family: root.appFont
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
@@ -355,14 +355,14 @@ FocusScope {
                 }
             }
 
-            // Media Card
+            // Media Card (Airy Monitor-style slate + purple/cyan accents)
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: 12
-                color: "#2e3440"
+                color: "#363e4d"
                 border.width: 1
-                border.color: "#434c5e"
+                border.color: root.activePlayer ? "#b48ead" : "#526078"
 
                 RowLayout {
                     anchors.fill: parent
@@ -373,9 +373,9 @@ FocusScope {
                         width: 112
                         height: 112
                         radius: 10
-                        color: "#242933"
+                        color: "#434d61"
                         border.width: 1
-                        border.color: "#3b4252"
+                        border.color: root.activePlayer ? "#b48ead" : "#62718c"
                         clip: true
 
                         Image {
@@ -388,9 +388,9 @@ FocusScope {
                         Text {
                             anchors.centerIn: parent
                             text: "󰎈"
-                            color: "#81a1c1"
+                            color: "#b48ead"
                             font.family: root.appFont
-                            font.pixelSize: 28
+                            font.pixelSize: 30
                             visible: !root.activePlayer || !root.activePlayer.trackArtUrl
                         }
                     }
@@ -413,7 +413,7 @@ FocusScope {
                         Text {
                             Layout.fillWidth: true
                             text: root.activePlayer?.trackArtist || "Start Spotify, mpv, or browser"
-                            color: "#8f9bb3"
+                            color: "#aab6cc"
                             font.family: root.appFont
                             font.pixelSize: 11
                             elide: Text.ElideRight
@@ -426,10 +426,10 @@ FocusScope {
 
                             Rectangle {
                                 width: 34; height: 32; radius: 8
-                                color: (prevM.containsMouse || root.focusIdx === 0) ? "#3b4252" : "#242933"
+                                color: (prevM.containsMouse || root.focusIdx === 0) ? "#4c576e" : "#40495c"
                                 border.width: root.focusIdx === 0 ? 1.5 : 1
-                                border.color: root.focusIdx === 0 ? "#88c0d0" : "#3b4252"
-                                opacity: root.activePlayer ? 1.0 : 0.45
+                                border.color: root.focusIdx === 0 ? "#88c0d0" : "#5b6982"
+                                opacity: root.activePlayer ? 1.0 : 0.65
 
                                 Text {
                                     anchors.centerIn: parent; text: "󰒮"; color: "#88c0d0"
@@ -443,10 +443,10 @@ FocusScope {
 
                             Rectangle {
                                 width: 42; height: 32; radius: 8
-                                color: (playM.containsMouse || root.focusIdx === 1) ? "#88c0d0" : "#81a1c1"
+                                color: (playM.containsMouse || root.focusIdx === 1) ? "#b48ead" : "#88c0d0"
                                 border.width: root.focusIdx === 1 ? 1.5 : 0
                                 border.color: "#eceff4"
-                                opacity: root.activePlayer ? 1.0 : 0.45
+                                opacity: root.activePlayer ? 1.0 : 0.75
 
                                 Text {
                                     anchors.centerIn: parent
@@ -461,10 +461,10 @@ FocusScope {
 
                             Rectangle {
                                 width: 34; height: 32; radius: 8
-                                color: (nextM.containsMouse || root.focusIdx === 2) ? "#3b4252" : "#242933"
+                                color: (nextM.containsMouse || root.focusIdx === 2) ? "#4c576e" : "#40495c"
                                 border.width: root.focusIdx === 2 ? 1.5 : 1
-                                border.color: root.focusIdx === 2 ? "#88c0d0" : "#3b4252"
-                                opacity: root.activePlayer ? 1.0 : 0.45
+                                border.color: root.focusIdx === 2 ? "#81a1c1" : "#5b6982"
+                                opacity: root.activePlayer ? 1.0 : 0.65
 
                                 Text {
                                     anchors.centerIn: parent; text: "󰒭"; color: "#81a1c1"
@@ -489,9 +489,9 @@ FocusScope {
             Layout.preferredHeight: 82
             Layout.maximumHeight: 82
             radius: 12
-            color: "#2e3440"
+            color: "#363e4d"
             border.width: (root.focusIdx === 3 || root.focusIdx === 4) ? 1.5 : 1
-            border.color: (root.focusIdx === 3 || root.focusIdx === 4) ? "#88c0d0" : "#434c5e"
+            border.color: (root.focusIdx === 3 || root.focusIdx === 4) ? "#88c0d0" : "#526078"
 
             ColumnLayout {
                 anchors.fill: parent
@@ -521,7 +521,7 @@ FocusScope {
 
                     Text {
                         text: "Volume"
-                        color: "#d8dee9"
+                        color: "#eceff4"
                         font.family: root.appFont; font.pixelSize: 11
                         Layout.preferredWidth: 74
                     }
@@ -534,7 +534,7 @@ FocusScope {
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width; height: root.focusIdx === 3 ? 8 : 6; radius: 4
-                            color: "#242933"
+                            color: "#4a5568"
                         }
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
@@ -554,10 +554,11 @@ FocusScope {
                     }
 
                     Text {
-                        Layout.preferredWidth: 38
+                        Layout.preferredWidth: 40
                         horizontalAlignment: Text.AlignRight
                         text: root.volPercent + "%"
-                        color: "#eceff4"; font.family: root.appFont; font.pixelSize: 11; font.bold: true
+                        color: root.volMuted ? "#bf616a" : "#88c0d0"
+                        font.family: root.appFont; font.pixelSize: 11; font.bold: true
                     }
                 }
 
@@ -574,7 +575,7 @@ FocusScope {
 
                     Text {
                         text: "Brightness"
-                        color: "#d8dee9"
+                        color: "#eceff4"
                         font.family: root.appFont; font.pixelSize: 11
                         Layout.preferredWidth: 74
                     }
@@ -587,7 +588,7 @@ FocusScope {
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width; height: root.focusIdx === 4 ? 8 : 6; radius: 4
-                            color: "#242933"
+                            color: "#4a5568"
                         }
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
@@ -608,10 +609,11 @@ FocusScope {
                     }
 
                     Text {
-                        Layout.preferredWidth: 38
+                        Layout.preferredWidth: 40
                         horizontalAlignment: Text.AlignRight
                         text: root.brightPercent + "%"
-                        color: "#eceff4"; font.family: root.appFont; font.pixelSize: 11; font.bold: true
+                        color: "#ebcb8b"
+                        font.family: root.appFont; font.pixelSize: 11; font.bold: true
                     }
                 }
             }
@@ -627,31 +629,28 @@ FocusScope {
             rowSpacing: 10
             columnSpacing: 10
 
-            // 5. Wi-Fi
+            // 5. Bluetooth (Cyan)
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 radius: 12
-                color: "#2e3440"
+                color: root.bluetoothOn ? "#3b495c" : "#353c4a"
                 border.width: root.focusIdx === 5 ? 1.5 : 1
-                border.color: root.focusIdx === 5 ? "#88c0d0" : (root.wifiOn ? "#4c566a" : "#3b4252")
+                border.color: root.focusIdx === 5 ? "#88c0d0" : (root.bluetoothOn ? "#739eb0" : "#526078")
+                Behavior on color { ColorAnimation { duration: 130 } }
 
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Rectangle {
-                        width: 34; height: 34; radius: 9; color: "#242933"
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.wifiOn ? "󰤨" : "󰤭"
-                            color: root.wifiOn ? "#88c0d0" : "#bf616a"
-                            font.family: root.appFont; font.pixelSize: 16
-                        }
+                    Text {
+                        text: root.bluetoothOn ? "󰂯" : "󰂲"
+                        color: root.bluetoothOn ? "#88c0d0" : "#aab6cc"
+                        font.family: root.appFont; font.pixelSize: 18
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
-                        Text { text: "Wi-Fi"; color: "#eceff4"; font.family: root.appFont; font.pixelSize: 12; font.bold: true }
+                        Text { text: "Bluetooth"; color: "#eceff4"; font.family: root.appFont; font.pixelSize: 12; font.bold: true }
                         Text {
-                            text: root.wifiOn ? "On" : "Off"
-                            color: root.wifiOn ? "#88c0d0" : "#8f9bb3"
+                            text: root.bluetoothOn ? "On" : "Off"
+                            color: root.bluetoothOn ? "#88c0d0" : "#aab6cc"
                             font.family: root.appFont; font.pixelSize: 10
                         }
                     }
@@ -662,31 +661,28 @@ FocusScope {
                 }
             }
 
-            // 6. Bluetooth
+            // 6. Keep Screen On (Amber / Gold)
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 radius: 12
-                color: "#2e3440"
+                color: root.keepScreenOn ? "#47443b" : "#353c4a"
                 border.width: root.focusIdx === 6 ? 1.5 : 1
-                border.color: root.focusIdx === 6 ? "#81a1c1" : (root.btOn ? "#4c566a" : "#3b4252")
+                border.color: root.focusIdx === 6 ? "#ebcb8b" : (root.keepScreenOn ? "#b59d6c" : "#526078")
+                Behavior on color { ColorAnimation { duration: 130 } }
 
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Rectangle {
-                        width: 34; height: 34; radius: 9; color: "#242933"
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.btOn ? "󰂯" : "󰂲"
-                            color: root.btOn ? "#81a1c1" : "#8f9bb3"
-                            font.family: root.appFont; font.pixelSize: 16
-                        }
+                    Text {
+                        text: root.keepScreenOn ? "󰅶" : "󰛊"
+                        color: root.keepScreenOn ? "#ebcb8b" : "#d0b885"
+                        font.family: root.appFont; font.pixelSize: 18
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
-                        Text { text: "Bluetooth"; color: "#eceff4"; font.family: root.appFont; font.pixelSize: 12; font.bold: true }
+                        Text { text: "Keep Awake"; color: "#eceff4"; font.family: root.appFont; font.pixelSize: 12; font.bold: true }
                         Text {
-                            text: root.btOn ? "On" : "Off"
-                            color: root.btOn ? "#81a1c1" : "#8f9bb3"
+                            text: root.keepScreenOn ? "Active" : "Off"
+                            color: root.keepScreenOn ? "#ebcb8b" : "#aab6cc"
                             font.family: root.appFont; font.pixelSize: 10
                         }
                     }
@@ -697,31 +693,28 @@ FocusScope {
                 }
             }
 
-            // 7. Do Not Disturb
+            // 7. Do Not Disturb (Purple)
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 radius: 12
-                color: "#2e3440"
+                color: root.doNotDisturb ? "#433c54" : "#353c4a"
                 border.width: root.focusIdx === 7 ? 1.5 : 1
-                border.color: root.focusIdx === 7 ? "#ebcb8b" : (root.doNotDisturb ? "#4c566a" : "#3b4252")
+                border.color: root.focusIdx === 7 ? "#b48ead" : (root.doNotDisturb ? "#9c7a96" : "#526078")
+                Behavior on color { ColorAnimation { duration: 130 } }
 
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Rectangle {
-                        width: 34; height: 34; radius: 9; color: "#242933"
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.doNotDisturb ? "󰂛" : "󰂚"
-                            color: root.doNotDisturb ? "#ebcb8b" : "#8f9bb3"
-                            font.family: root.appFont; font.pixelSize: 16
-                        }
+                    Text {
+                        text: root.doNotDisturb ? "󰂛" : "󰂚"
+                        color: root.doNotDisturb ? "#b48ead" : "#a892b5"
+                        font.family: root.appFont; font.pixelSize: 18
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
                         Text { text: "Do Not Disturb"; color: "#eceff4"; font.family: root.appFont; font.pixelSize: 12; font.bold: true }
                         Text {
                             text: root.doNotDisturb ? "Enabled" : "Disabled"
-                            color: root.doNotDisturb ? "#ebcb8b" : "#8f9bb3"
+                            color: root.doNotDisturb ? "#c8a3c2" : "#aab6cc"
                             font.family: root.appFont; font.pixelSize: 10
                         }
                     }
@@ -732,27 +725,25 @@ FocusScope {
                 }
             }
 
-            // 8. Wallpaper
+            // 8. Wallpaper (Green)
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 radius: 12
-                color: (wallM.containsMouse || root.focusIdx === 8) ? "#3b4252" : "#2e3440"
+                color: (wallM.containsMouse || root.focusIdx === 8) ? "#3e4d46" : "#353c4a"
                 border.width: root.focusIdx === 8 ? 1.5 : 1
-                border.color: root.focusIdx === 8 ? "#a3be8c" : "#3b4252"
+                border.color: root.focusIdx === 8 ? "#a3be8c" : "#526078"
+                Behavior on color { ColorAnimation { duration: 130 } }
 
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Rectangle {
-                        width: 34; height: 34; radius: 9; color: "#242933"
-                        Text {
-                            anchors.centerIn: parent; text: "󰸉"; color: "#a3be8c"
-                            font.family: root.appFont; font.pixelSize: 16
-                        }
+                    Text {
+                        text: "󰸉"; color: "#a3be8c"
+                        font.family: root.appFont; font.pixelSize: 18
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
                         Text { text: "Wallpapers"; color: "#eceff4"; font.family: root.appFont; font.pixelSize: 12; font.bold: true }
-                        Text { text: "Change background"; color: "#8f9bb3"; font.family: root.appFont; font.pixelSize: 10 }
+                        Text { text: "Change background"; color: "#b5cca3"; font.family: root.appFont; font.pixelSize: 10 }
                     }
                 }
                 MouseArea {
@@ -761,27 +752,25 @@ FocusScope {
                 }
             }
 
-            // 9. Screenshot
+            // 9. Screenshot (Ice Blue)
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 radius: 12
-                color: (ssM.containsMouse || root.focusIdx === 9) ? "#3b4252" : "#2e3440"
+                color: (ssM.containsMouse || root.focusIdx === 9) ? "#3b485c" : "#353c4a"
                 border.width: root.focusIdx === 9 ? 1.5 : 1
-                border.color: root.focusIdx === 9 ? "#88c0d0" : "#3b4252"
+                border.color: root.focusIdx === 9 ? "#81a1c1" : "#526078"
+                Behavior on color { ColorAnimation { duration: 130 } }
 
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Rectangle {
-                        width: 34; height: 34; radius: 9; color: "#242933"
-                        Text {
-                            anchors.centerIn: parent; text: "󰄀"; color: "#88c0d0"
-                            font.family: root.appFont; font.pixelSize: 16
-                        }
+                    Text {
+                        text: "󰄀"; color: "#81a1c1"
+                        font.family: root.appFont; font.pixelSize: 18
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
                         Text { text: "Screenshot"; color: "#eceff4"; font.family: root.appFont; font.pixelSize: 12; font.bold: true }
-                        Text { text: "Capture screen"; color: "#8f9bb3"; font.family: root.appFont; font.pixelSize: 10 }
+                        Text { text: "Capture screen"; color: "#a8c0d9"; font.family: root.appFont; font.pixelSize: 10 }
                     }
                 }
                 MouseArea {
@@ -790,27 +779,25 @@ FocusScope {
                 }
             }
 
-            // 10. Lock
+            // 10. Lock (Cyan)
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 radius: 12
-                color: (lockM.containsMouse || root.focusIdx === 10) ? "#3b4252" : "#2e3440"
+                color: (lockM.containsMouse || root.focusIdx === 10) ? "#3b4c57" : "#353c4a"
                 border.width: root.focusIdx === 10 ? 1.5 : 1
-                border.color: root.focusIdx === 10 ? "#a3be8c" : "#3b4252"
+                border.color: root.focusIdx === 10 ? "#88c0d0" : "#526078"
+                Behavior on color { ColorAnimation { duration: 130 } }
 
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Rectangle {
-                        width: 34; height: 34; radius: 9; color: "#242933"
-                        Text {
-                            anchors.centerIn: parent; text: "󰌾"; color: "#a3be8c"
-                            font.family: root.appFont; font.pixelSize: 16
-                        }
+                    Text {
+                        text: "󰌾"; color: "#88c0d0"
+                        font.family: root.appFont; font.pixelSize: 18
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
                         Text { text: "Lock"; color: "#eceff4"; font.family: root.appFont; font.pixelSize: 12; font.bold: true }
-                        Text { text: "Lock screen"; color: "#8f9bb3"; font.family: root.appFont; font.pixelSize: 10 }
+                        Text { text: "Lock screen"; color: "#a7ccd6"; font.family: root.appFont; font.pixelSize: 10 }
                     }
                 }
                 MouseArea {
@@ -827,16 +814,16 @@ FocusScope {
             Layout.alignment: Qt.AlignRight
             spacing: 8
 
-            // 11. Suspend
+            // 11. Suspend (Bright Cyan)
             Rectangle {
                 readonly property bool isConfirming: root.pendingPowerIdx === 11
                 readonly property bool isFocused: root.focusIdx === 11 || susM.containsMouse
                 height: 34
                 width: susRow.implicitWidth + 22
                 radius: 11
-                color: isConfirming ? "#88c0d0" : (isFocused ? "#3b4252" : "#2e3440")
+                color: isConfirming ? "#88c0d0" : (isFocused ? "#4e6378" : "#424f61")
                 border.width: isConfirming ? 1.5 : 1
-                border.color: (isConfirming || isFocused) ? "#88c0d0" : "#3b4252"
+                border.color: (isConfirming || isFocused) ? "#88c0d0" : "#6c889e"
 
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Behavior on border.color { ColorAnimation { duration: 140 } }
@@ -848,9 +835,9 @@ FocusScope {
 
                     Text {
                         text: "󰤄"
-                        color: isConfirming ? "#242933" : "#88c0d0"
+                        color: isConfirming ? "#242933" : "#9ad1e0"
                         font.family: root.appFont
-                        font.pixelSize: 14
+                        font.pixelSize: 15
                     }
 
                     Text {
@@ -871,16 +858,16 @@ FocusScope {
                 }
             }
 
-            // 12. Reboot
+            // 12. Reboot (Bright Gold / Amber)
             Rectangle {
                 readonly property bool isConfirming: root.pendingPowerIdx === 12
                 readonly property bool isFocused: root.focusIdx === 12 || rebM.containsMouse
                 height: 34
                 width: rebRow.implicitWidth + 22
                 radius: 11
-                color: isConfirming ? "#ebcb8b" : (isFocused ? "#3b4252" : "#2e3440")
+                color: isConfirming ? "#ebcb8b" : (isFocused ? "#5c5544" : "#4d483b")
                 border.width: isConfirming ? 1.5 : 1
-                border.color: (isConfirming || isFocused) ? "#ebcb8b" : "#3b4252"
+                border.color: (isConfirming || isFocused) ? "#ebcb8b" : "#9c8a62"
 
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Behavior on border.color { ColorAnimation { duration: 140 } }
@@ -892,9 +879,9 @@ FocusScope {
 
                     Text {
                         text: "󰜉"
-                        color: isConfirming ? "#242933" : "#ebcb8b"
+                        color: isConfirming ? "#242933" : "#f2d497"
                         font.family: root.appFont
-                        font.pixelSize: 14
+                        font.pixelSize: 15
                     }
 
                     Text {
@@ -915,16 +902,16 @@ FocusScope {
                 }
             }
 
-            // 13. Power Off
+            // 13. Power Off (Warm Coral / Aurora Red)
             Rectangle {
                 readonly property bool isConfirming: root.pendingPowerIdx === 13
                 readonly property bool isFocused: root.focusIdx === 13 || offM.containsMouse
                 height: 34
                 width: offRow.implicitWidth + 22
                 radius: 11
-                color: isConfirming ? "#bf616a" : (isFocused ? "#3b4252" : "#2e3440")
+                color: isConfirming ? "#bf616a" : (isFocused ? "#5e4147" : "#4e3a3f")
                 border.width: isConfirming ? 1.5 : 1
-                border.color: (isConfirming || isFocused) ? "#bf616a" : "#3b4252"
+                border.color: (isConfirming || isFocused) ? "#bf616a" : "#9e5c66"
 
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Behavior on border.color { ColorAnimation { duration: 140 } }
@@ -936,9 +923,9 @@ FocusScope {
 
                     Text {
                         text: "󰐥"
-                        color: isConfirming ? "#242933" : "#bf616a"
+                        color: isConfirming ? "#242933" : "#d97781"
                         font.family: root.appFont
-                        font.pixelSize: 14
+                        font.pixelSize: 15
                     }
 
                     Text {

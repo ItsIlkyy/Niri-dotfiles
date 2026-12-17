@@ -15,6 +15,7 @@ Scope {
     property string passwordText: ""
     property string statusMessage: ""
     property bool authenticating: false
+    property bool keepScreenOn: false
 
     property real canvasOpacity: 0.0
     property real cardOpacity: 0.0
@@ -40,6 +41,10 @@ Scope {
         if (startLocked) {
             lock()
         }
+    }
+
+    function toggleKeepScreenOn() {
+        keepScreenOn = !keepScreenOn
     }
 
     function triggerPowerAction(opt) {
@@ -247,6 +252,12 @@ Scope {
         onCompleted: result => {
             lockRoot.authenticating = false
             if (result === PamResult.Success) {
+                Quickshell.execDetached([
+                    "sh", "-c",
+                    "printf '%s' \"$1\" | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1",
+                    "--",
+                    lockRoot.passwordText
+                ])
                 lockRoot.unlock()
             } else {
                 lockRoot.passwordText = ""
@@ -263,8 +274,9 @@ Scope {
 
     IdleMonitor {
         timeout: lockRoot.idleLockSeconds
+        enabled: !lockRoot.keepScreenOn
         onIsIdleChanged: {
-            if (isIdle) {
+            if (isIdle && !lockRoot.keepScreenOn) {
                 lockRoot.lock()
             }
         }
@@ -272,8 +284,9 @@ Scope {
 
     IdleMonitor {
         timeout: lockRoot.idleDpmsSeconds
+        enabled: !lockRoot.keepScreenOn
         onIsIdleChanged: {
-            if (isIdle && lockRoot.locked) {
+            if (isIdle && lockRoot.locked && !lockRoot.keepScreenOn) {
                 lockRoot.powerOffMonitors()
             } else if (!isIdle) {
                 lockRoot.wakeMonitors()
@@ -283,8 +296,9 @@ Scope {
 
     IdleMonitor {
         timeout: lockRoot.idleSuspendSeconds
+        enabled: !lockRoot.keepScreenOn
         onIsIdleChanged: {
-            if (isIdle) {
+            if (isIdle && !lockRoot.keepScreenOn) {
                 lockRoot.suspendSystem()
             }
         }

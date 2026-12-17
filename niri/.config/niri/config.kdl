@@ -78,6 +78,7 @@ layout {
 // =========================================================
 // STARTUP & LAYER RULES
 // =========================================================
+spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPLAY" "DISPLAY" "XDG_CURRENT_DESKTOP"
 spawn-at-startup "quickshell"
 
 layer-rule {
@@ -103,6 +104,8 @@ window-rule {
 
 window-rule {
     match app-id="librewolf"
+    match app-id="obs"
+    match app-id="cemu"
     match app-id="arduino-ide"
     match app-id="zapfast"
     match app-id="sonora"
@@ -137,15 +140,16 @@ window-rule {
 // =========================================================
 binds {
     // --- Quickshell & System ---
+    Mod+Shift+B     hotkey-overlay-title="Toggle Bar"        { spawn "qs" "ipc" "call" "bar" "toggle"; }
     Mod+Space       hotkey-overlay-title="Toggle Dashboard"  { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "0"; }
-    Mod+Shift+B     hotkey-overlay-title="Toggle Bar"            { spawn "qs" "ipc" "call" "bar" "toggle"; }
+    Mod+Shift+M     hotkey-overlay-title="Toggle SysMonitor" { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "1"; }
+    Mod+Shift+N     hotkey-overlay-title="Toggle Notif"      { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "2"; }
     Mod+T           hotkey-overlay-title="Toggle Todo"       { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "3"; }
     Mod+N           hotkey-overlay-title="Toggle Notes"      { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "4"; }
-    Mod+Shift+N     hotkey-overlay-title="Toggle Notif"      { spawn "qs" "ipc" "call" "dashboard" "toggleTab" "2"; }
     Mod+A           hotkey-overlay-title="Toggle Launcher"   { spawn "qs" "ipc" "call" "launcher" "toggle"; }
     Mod+O           hotkey-overlay-title="Random Wallpaper"  { spawn "qs" "ipc" "call" "wallpaper" "random"; }
     Mod+M           hotkey-overlay-title="Battery Popup"     { spawn "qs" "ipc" "call" "battery" "toggle"; }
-    Mod+C           hotkey-overlay-title="Calendar Popup"    { spawn "qs" "ipc" "call" "calendar" "toggle"; }
+    Mod+C           hotkey-overlay-title="Clock Popup"       { spawn "qs" "ipc" "call" "calendar" "toggle"; }
     Mod+W           hotkey-overlay-title="Wifi Popup"        { spawn "qs" "ipc" "call" "wifi" "toggle"; }
     Mod+Shift+O     hotkey-overlay-title="Wallpaper Picker"  { spawn "qs" "ipc" "call" "wallpaper" "toggle"; }
     Mod+X           hotkey-overlay-title="Lock Session"      { spawn "qs" "ipc" "call" "lockscreen" "lock"; }

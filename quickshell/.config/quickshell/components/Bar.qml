@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
 import Quickshell.Services.Pipewire
+import Quickshell.Bluetooth
 import Quickshell.Io
 
 PanelWindow {
@@ -14,8 +15,10 @@ PanelWindow {
     signal toggleBattery()
     signal toggleDashboard()
     signal toggleWifi()
+    signal toggleBluetooth()
 
     property bool wifiOpen: false
+    property bool bluetoothOpen: false
     property bool trayOpen: false
     property bool batteryOpen: false
 
@@ -32,6 +35,16 @@ PanelWindow {
     property int brightPercent: 50
     property bool wifiConnected: true
     property var cavaBars: []
+
+    readonly property var btAdapter: Bluetooth.defaultAdapter
+    readonly property bool btPowered: btAdapter ? Boolean(btAdapter.enabled) : false
+    readonly property bool btHasConnected: {
+        let list = (btAdapter && btAdapter.devices && btAdapter.devices.values) ? btAdapter.devices.values : []
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].connected) return true
+        }
+        return false
+    }
 
     readonly property var volIcons: ["", "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥"]
     readonly property var brightIcons: ["󰃛", "󰃜", "󰃝", "󰃞", "󰃟", "󰃠"]
@@ -67,6 +80,12 @@ PanelWindow {
     function brightnessIcon() {
         let idx = Math.min(5, Math.max(0, Math.round((brightPercent / 100) * 5)))
         return brightIcons[idx]
+    }
+
+    function bluetoothIcon() {
+        if (!btPowered) return "󰂲"
+        if (btHasConnected) return "󰂱"
+        return "󰂯"
     }
 
     // --- Cava Raw Audio Stream (30 bars) ---
@@ -390,13 +409,50 @@ PanelWindow {
             }
         }
 
-        // --- BOTTOM 3: Wi-Fi (Left-click: nmtui, Right-click: toggle radio) ---
+        // --- BOTTOM 3: Bluetooth (Left-click: toggle popup | Right-click: toggle power) ---
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             width: 36
             height: 36
             radius: 6
-            color: wifiMouse.containsMouse ? "#3b4252" : "#2e3440"
+            color: (btMouse.containsMouse || root.bluetoothOpen) ? "#3b4252" : "#2e3440"
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Text {
+                anchors.centerIn: parent
+                text: root.bluetoothIcon()
+                color: root.btPowered ? "#88c0d0" : "#7b88a1"
+                font.family: root.appFont
+                font.pixelSize: 16
+            }
+
+            MouseArea {
+                id: btMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton) {
+                        if (root.btAdapter && root.btAdapter.enabled !== undefined) {
+                            root.btAdapter.enabled = !root.btPowered
+                        } else {
+                            Quickshell.execDetached(["bluetoothctl", "power", root.btPowered ? "off" : "on"])
+                        }
+                    } else {
+                        root.toggleBluetooth()
+                    }
+                }
+            }
+        }
+
+        // --- BOTTOM 4: Wi-Fi (Left-click: toggle popup | Right-click: nmtui) ---
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 36
+            height: 36
+            radius: 6
+            color: (wifiMouse.containsMouse || root.wifiOpen) ? "#3b4252" : "#2e3440"
             Behavior on color { ColorAnimation { duration: 120 } }
 
             Text {
@@ -423,7 +479,7 @@ PanelWindow {
             }
         }
 
-        // --- BOTTOM 4: Battery (Click to toggle Battery & Power Popup) ---
+        // --- BOTTOM 5: Battery (Click to toggle Battery & Power Popup) ---
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             width: 36

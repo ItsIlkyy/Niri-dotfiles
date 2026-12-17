@@ -25,10 +25,10 @@ PanelWindow {
     }
     margins {
         left: 10
-        bottom: 70 
+        bottom: 10 
     }
     implicitWidth: 300
-    implicitHeight: 180 
+    implicitHeight: 300 
     color: "transparent"
 
     visible: isOpen || closeAnim.running
