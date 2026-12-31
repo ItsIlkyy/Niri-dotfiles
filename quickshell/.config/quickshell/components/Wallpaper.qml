@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtMultimedia
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -8,14 +9,25 @@ Scope {
     id: root
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property string wallpaperDir: Quickshell.env("HOME") + "/.config/walls/"
     readonly property string stateFilePath: Quickshell.env("HOME") + "/.config/quickshell/state/current_wallpaper.txt"
+    readonly property string thumbCacheDir: Quickshell.env("HOME") + "/.config/quickshell/state/wall_thumbs"
 
     property string currentWallpaper: ""
     property var allWallpapers: []
     property var filteredWallpapers: []
+    property var videoThumbs: ({})
     property bool isOpen: false
     property int errorRetries: 0
+
+    function isVideo(path) {
+        return /\.(mp4|webm|mkv|mov)$/i.test(String(path || ""))
+    }
 
     function toFileUrl(path) {
         if (!path || path === "") return ""
@@ -115,13 +127,13 @@ Scope {
         id: saveStateProc
     }
 
-    // Scan ~/.config/walls (up to 3 levels deep) for images
+    // Scan ~/.config/walls (up to 3 levels deep) for images & videos
     Process {
         id: scanProc
         running: true
         command: [
             "sh", "-c",
-            "find \"$1\" -maxdepth 3 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) 2>/dev/null | sort",
+            "find \"$1\" -maxdepth 3 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \\) 2>/dev/null | sort",
             "--", root.wallpaperDir
         ]
         stdout: StdioCollector {
@@ -129,6 +141,10 @@ Scope {
                 let list = text.trim().split("\n").filter(l => l.length > 0)
                 root.allWallpapers = list
                 root.filterWallpapers()
+                if (list.some(p => root.isVideo(p))) {
+                    thumbGenProc.running = false
+                    thumbGenProc.running = true
+                }
                 if (root.currentWallpaper === "" && list.length > 0) {
                     root.setWallpaper(list[0])
                 }
@@ -136,8 +152,47 @@ Scope {
         }
     }
 
+    // Generate & cache lightweight 320x180 JPEG previews for video files (runs ffmpeg once per file)
+    Process {
+        id: thumbGenProc
+        command: [
+            "sh", "-c",
+            "mkdir -p \"$1\"; " +
+            "command -v ffmpeg >/dev/null 2>&1 || exit 0; " +
+            "find \"$2\" -maxdepth 3 -type f \\( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \\) 2>/dev/null | sort | " +
+            "while IFS= read -r f; do " +
+            "  h=$(printf '%s' \"$f\" | md5sum | cut -d' ' -f1); " +
+            "  out=\"$1/$h.jpg\"; " +
+            "  if [ ! -s \"$out\" ]; then " +
+            "    ffmpeg -nostdin -y -loglevel error -ss 00:00:01 -i \"$f\" -frames:v 1 -vf \"scale=320:180:force_original_aspect_ratio=increase,crop=320:180\" \"$out\" >/dev/null 2>&1 || " +
+            "    ffmpeg -nostdin -y -loglevel error -ss 00:00:00 -i \"$f\" -frames:v 1 -vf \"scale=320:180:force_original_aspect_ratio=increase,crop=320:180\" \"$out\" >/dev/null 2>&1 || true; " +
+            "  fi; " +
+            "  if [ -s \"$out\" ]; then " +
+            "    printf '%s\\t%s\\n' \"$f\" \"$out\"; " +
+            "  fi; " +
+            "done",
+            "--", root.thumbCacheDir, root.wallpaperDir
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let map = {}
+                let lines = text.split("\n")
+                for (let i = 0; i < lines.length; i++) {
+                    let line = lines[i]
+                    let sep = line.lastIndexOf("\t")
+                    if (sep > 0) {
+                        let orig = line.slice(0, sep)
+                        let thumb = line.slice(sep + 1).trim()
+                        if (orig && thumb) map[orig] = thumb
+                    }
+                }
+                root.videoThumbs = map
+            }
+        }
+    }
+
     // =========================================================
-    // 1. BACKGROUND RENDERER (Replaces awww-daemon)
+    // 1. BACKGROUND RENDERER (Images + Live Videos)
     // =========================================================
     Variants {
         model: Quickshell.screens
@@ -161,14 +216,48 @@ Scope {
 
             property bool useLayerB: false
             property string pendingLayer: ""
+            property bool targetIsVideo: false
+            property bool videoActive: false
+
+            function hideVideoIfActive() {
+                if (videoActive) {
+                    videoActive = false
+                    videoUnloadTimer.restart()
+                } else if (wallPlayer.source.toString() !== "") {
+                    videoUnloadTimer.restart()
+                }
+            }
 
             function loadWallpaper(path) {
                 if (!path || path === "") return
                 let uri = root.toFileUrl(path)
+
+                if (root.isVideo(path)) {
+                    targetIsVideo = true
+                    pendingLayer = ""
+                    videoUnloadTimer.stop()
+
+                    if (wallPlayer.source.toString() === uri) {
+                        if (wallPlayer.playbackState !== MediaPlayer.PlayingState) {
+                            wallPlayer.play()
+                        }
+                        if (wallPlayer.hasVideo) {
+                            videoActive = true
+                        }
+                    } else {
+                        wallPlayer.source = uri
+                        wallPlayer.play()
+                    }
+                    return
+                }
+
+                // Static image: crossfade video out only once target image is Ready
+                targetIsVideo = false
                 if (useLayerB) {
                     if (imgA.source.toString() === uri && imgA.status === Image.Ready) {
                         pendingLayer = ""
                         useLayerB = false
+                        hideVideoIfActive()
                         return
                     }
                     pendingLayer = "A"
@@ -176,11 +265,13 @@ Scope {
                     if (imgA.status === Image.Ready) {
                         pendingLayer = ""
                         useLayerB = false
+                        hideVideoIfActive()
                     }
                 } else {
                     if (imgB.source.toString() === uri && imgB.status === Image.Ready) {
                         pendingLayer = ""
                         useLayerB = true
+                        hideVideoIfActive()
                         return
                     }
                     pendingLayer = "B"
@@ -188,6 +279,7 @@ Scope {
                     if (imgB.status === Image.Ready) {
                         pendingLayer = ""
                         useLayerB = true
+                        hideVideoIfActive()
                     }
                 }
             }
@@ -201,7 +293,19 @@ Scope {
 
             Component.onCompleted: {
                 if (root.currentWallpaper !== "") {
-                    imgA.source = root.toFileUrl(root.currentWallpaper)
+                    bgWindow.loadWallpaper(root.currentWallpaper)
+                }
+            }
+
+            Timer {
+                id: videoUnloadTimer
+                interval: 480
+                repeat: false
+                onTriggered: {
+                    if (!bgWindow.targetIsVideo) {
+                        wallPlayer.stop()
+                        wallPlayer.source = ""
+                    }
                 }
             }
 
@@ -221,6 +325,7 @@ Scope {
                             root.errorRetries = 0
                             bgWindow.pendingLayer = ""
                             bgWindow.useLayerB = false
+                            bgWindow.hideVideoIfActive()
                         } else if (status === Image.Error) {
                             bgWindow.pendingLayer = ""
                             if (root.errorRetries < root.allWallpapers.length) {
@@ -248,6 +353,7 @@ Scope {
                             root.errorRetries = 0
                             bgWindow.pendingLayer = ""
                             bgWindow.useLayerB = true
+                            bgWindow.hideVideoIfActive()
                         } else if (status === Image.Error) {
                             bgWindow.pendingLayer = ""
                             if (root.errorRetries < root.allWallpapers.length) {
@@ -257,6 +363,69 @@ Scope {
                         }
                     }
                 }
+            }
+
+            MediaPlayer {
+                id: wallPlayer
+                videoOutput: wallVideo
+                loops: MediaPlayer.Infinite
+                activeAudioTrack: -1
+                autoPlay: true
+
+                onMediaStatusChanged: {
+                    if (!bgWindow.targetIsVideo) return
+                    if (mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) {
+                        if (playbackState !== MediaPlayer.PlayingState) {
+                            wallPlayer.play()
+                        }
+                        if (hasVideo) {
+                            root.errorRetries = 0
+                            bgWindow.videoActive = true
+                        }
+                    } else if (mediaStatus === MediaPlayer.InvalidMedia) {
+                        bgWindow.videoActive = false
+                        if (root.errorRetries < root.allWallpapers.length) {
+                            root.errorRetries += 1
+                            root.setRandom()
+                        }
+                    }
+                }
+
+                onPlaybackStateChanged: {
+                    if (bgWindow.targetIsVideo && playbackState === MediaPlayer.PlayingState && wallPlayer.hasVideo) {
+                        root.errorRetries = 0
+                        bgWindow.videoActive = true
+                    }
+                }
+
+                onHasVideoChanged: {
+                    if (bgWindow.targetIsVideo && hasVideo &&
+                        (mediaStatus === MediaPlayer.LoadedMedia ||
+                         mediaStatus === MediaPlayer.BufferedMedia ||
+                         playbackState === MediaPlayer.PlayingState)) {
+                        root.errorRetries = 0
+                        bgWindow.videoActive = true
+                    }
+                }
+
+                onErrorOccurred: (error, errorString) => {
+                    if (error === MediaPlayer.NoError || !bgWindow.targetIsVideo) return
+                    console.warn("Wallpaper video error:", errorString)
+                    bgWindow.videoActive = false
+                    if (root.errorRetries < root.allWallpapers.length) {
+                        root.errorRetries += 1
+                        root.setRandom()
+                    }
+                }
+            }
+
+            VideoOutput {
+                id: wallVideo
+                anchors.fill: parent
+                fillMode: VideoOutput.PreserveAspectCrop
+                visible: bgWindow.videoActive || bgWindow.targetIsVideo || opacity > 0
+                opacity: bgWindow.videoActive ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.InOutCubic } }
             }
         }
     }
@@ -480,7 +649,7 @@ Scope {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "No images found in " + root.wallpaperDir
+                        text: "No wallpapers found in " + root.wallpaperDir
                         color: "#8f9bb3"
                         font.family: root.appFont
                         font.pixelSize: 14
@@ -504,6 +673,8 @@ Scope {
                         height: gridView.cellHeight
                         readonly property bool isSelected: index === gridView.currentIndex
                         readonly property bool isActive: modelData === root.currentWallpaper
+                        readonly property bool isVid: root.isVideo(modelData)
+                        readonly property string thumbPath: isVid ? (root.videoThumbs[modelData] || "") : modelData
 
                         Rectangle {
                             anchors.fill: parent
@@ -514,17 +685,51 @@ Scope {
                             border.color: tileItem.isSelected ? "#88c0d0" : "#a3be8c"
                             clip: true
 
+                            // Video placeholder icon while thumbnail generates or if ffmpeg is absent
+                            Text {
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: -10
+                                visible: tileItem.isVid && tileItem.thumbPath === ""
+                                text: "󰕧"
+                                color: "#b48ead"
+                                font.family: root.appFont
+                                font.pixelSize: 28
+                            }
+
                             Image {
                                 anchors.fill: parent
                                 anchors.margins: tileItem.isSelected ? 2 : 0
-                                source: root.toFileUrl(modelData)
+                                source: tileItem.thumbPath !== "" ? root.toFileUrl(tileItem.thumbPath) : ""
+                                visible: tileItem.thumbPath !== ""
                                 fillMode: Image.PreserveAspectCrop
                                 sourceSize.width: 320
                                 sourceSize.height: 180
                                 asynchronous: true
                             }
 
-                            // Active wallpaper badge
+                            // Video badge (top-left)
+                            Rectangle {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.margins: 8
+                                width: 22
+                                height: 22
+                                radius: 11
+                                color: "#cc242933"
+                                border.width: 1
+                                border.color: "#b48ead"
+                                visible: tileItem.isVid
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰕧"
+                                    color: "#b48ead"
+                                    font.family: root.appFont
+                                    font.pixelSize: 12
+                                }
+                            }
+
+                            // Active wallpaper badge (top-right)
                             Rectangle {
                                 anchors.top: parent.top
                                 anchors.right: parent.right

@@ -8,6 +8,10 @@ Scope {
     id: osdRoot
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
     property bool isOpen: false
     property string kind: "volume" // "volume", "mic", "brightness", "kbd", "media", "capslock"
     property int percent: 0
@@ -18,6 +22,14 @@ Scope {
     property bool hwWatcherHealthy: false
     property string mediaText: ""
     property string mediaIcon: "󰐊"
+
+    readonly property bool isSliderKind: kind === "volume" || kind === "mic" || kind === "brightness" || kind === "kbd"
+    readonly property color accentColor: {
+        if (kind === "brightness" || kind === "kbd") return "#ebcb8b"
+        if (kind === "media") return "#b48ead"
+        if (kind === "capslock") return capsOn ? "#a3be8c" : "#4c566a"
+        return muted ? "#bf616a" : "#88c0d0"
+    }
 
     readonly property string kbdBasePath: "/sys/class/leds/tpacpi::kbd_backlight"
     readonly property string kbdHwChangedPath: kbdBasePath + "/brightness_hw_changed"
@@ -372,6 +384,9 @@ Scope {
         }
     }
 
+    // =========================================================
+    // CENTERED BOTTOM OSD POPUP (matched to batterynotify.qml)
+    // =========================================================
     PanelWindow {
         id: osdWin
         visible: osdRoot.isOpen || closeAnim.running
@@ -381,42 +396,49 @@ Scope {
             bottom: true
         }
         margins {
-            bottom: 56
+            bottom: 0
         }
 
-        implicitWidth: 260
-        implicitHeight: 52
+        implicitWidth: 320
+        implicitHeight: 69
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
 
         Rectangle {
-            id: pill
+            id: shadow
+            x: 4
+            y: 4
+            width: parent.width - 8
+            height: parent.height + 1
+            radius: 18
+            color: "#00000066"
+        }
+
+        Rectangle {
+            id: card
             anchors.fill: parent
+            anchors.bottomMargin: 7
             radius: 15
-            color: "#f2242933"
-            border.width: 1.5
-            border.color: {
-                if (osdRoot.kind === "brightness" || osdRoot.kind === "kbd") return "#ebcb8b"
-                if (osdRoot.kind === "media") return "#b48ead"
-                if (osdRoot.kind === "capslock") return osdRoot.capsOn ? "#a3be8c" : "#4c566a"
-                return osdRoot.muted ? "#bf616a" : "#88c0d0"
-            }
+            color: "#f22e3440"
+
+            FrameJoin { side: "bottom"; corner: "bottom-left"; radius: 15; fillet: 14; color: card.color }
+            FrameJoin { side: "bottom"; corner: "bottom-right"; radius: 15; fillet: 14; color: card.color }
 
             opacity: 0.0
             scale: 0.94
 
             ParallelAnimation {
                 id: openAnim
-                NumberAnimation { target: pill; property: "opacity"; from: 0.0; to: 1.0; duration: 110; easing.type: Easing.OutCubic }
-                NumberAnimation { target: pill; property: "scale"; from: 0.94; to: 1.0; duration: 120; easing.type: Easing.OutCubic }
+                NumberAnimation { target: card; property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
+                NumberAnimation { target: card; property: "scale"; from: 0.94; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
             }
 
             ParallelAnimation {
                 id: closeAnim
-                NumberAnimation { target: pill; property: "opacity"; to: 0.0; duration: 130; easing.type: Easing.InCubic }
-                NumberAnimation { target: pill; property: "scale"; to: 0.94; duration: 130; easing.type: Easing.InCubic }
+                NumberAnimation { target: card; property: "opacity"; to: 0.0; duration: 160; easing.type: Easing.InCubic }
+                NumberAnimation { target: card; property: "scale"; to: 0.94; duration: 160; easing.type: Easing.InCubic }
                 onFinished: osdRoot.isOpen = false
             }
 
@@ -426,75 +448,101 @@ Scope {
                 anchors.rightMargin: 16
                 spacing: 12
 
-                Text {
-                    text: {
-                        if (osdRoot.kind === "brightness") return "󰃠"
-                        if (osdRoot.kind === "kbd") return "󰌌"
-                        if (osdRoot.kind === "media") return osdRoot.mediaIcon
-                        if (osdRoot.kind === "capslock") return osdRoot.capsOn ? "󰪛" : "󰌾"
-                        if (osdRoot.kind === "mic") return osdRoot.muted ? "󰍭" : "󰍬"
-                        if (osdRoot.muted || osdRoot.percent === 0) return "󰖁"
-                        return osdRoot.percent < 50 ? "󰖀" : "󰕾"
-                    }
-                    color: {
-                        if (osdRoot.kind === "brightness" || osdRoot.kind === "kbd") return "#ebcb8b"
-                        if (osdRoot.kind === "media") return "#b48ead"
-                        if (osdRoot.kind === "capslock") return osdRoot.capsOn ? "#a3be8c" : "#7b88a1"
-                        return osdRoot.muted ? "#bf616a" : "#88c0d0"
-                    }
-                    font.family: osdRoot.appFont
-                    font.pixelSize: 18
-                }
-
-                // Slider bar for Volume, Mic, Brightness & Keyboard Backlight
                 Rectangle {
-                    Layout.fillWidth: true
-                    height: 8
-                    radius: 4
-                    color: "#3b4252"
-                    visible: osdRoot.kind === "volume" || osdRoot.kind === "mic" || osdRoot.kind === "brightness" || osdRoot.kind === "kbd"
+                    width: 36
+                    height: 36
+                    radius: 10
+                    color: "#2e3440"
+                    border.width: 1
+                    border.color: osdRoot.accentColor
 
-                    Rectangle {
-                        width: parent.width * (Math.min(100, Math.max(0, osdRoot.percent)) / 100)
-                        height: parent.height
-                        radius: 4
+                    Text {
+                        anchors.centerIn: parent
+                        text: {
+                            if (osdRoot.kind === "brightness") return "󰃠"
+                            if (osdRoot.kind === "kbd") return "󰌌"
+                            if (osdRoot.kind === "mic") return osdRoot.muted ? "󰍭" : "󰍬"
+                            if (osdRoot.kind === "media") return osdRoot.mediaIcon
+                            if (osdRoot.kind === "capslock") return osdRoot.capsOn ? "󰪛" : "󰌾"
+                            if (osdRoot.muted || osdRoot.percent === 0) return "󰖁"
+                            return osdRoot.percent < 50 ? "󰖀" : "󰕾"
+                        }
                         color: {
                             if (osdRoot.kind === "brightness" || osdRoot.kind === "kbd") return "#ebcb8b"
+                            if (osdRoot.kind === "media") return "#b48ead"
+                            if (osdRoot.kind === "capslock") return osdRoot.capsOn ? "#a3be8c" : "#7b88a1"
                             return osdRoot.muted ? "#bf616a" : "#88c0d0"
                         }
-                        Behavior on width { NumberAnimation { duration: 40 } }
+                        font.family: osdRoot.appFont
+                        font.pixelSize: 18
                     }
                 }
 
-                // Text label for Media & Caps Lock
-                Text {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    visible: osdRoot.kind === "media" || osdRoot.kind === "capslock"
-                    text: osdRoot.kind === "media"
-                          ? osdRoot.mediaText
-                          : (osdRoot.capsOn ? "Caps Lock On" : "Caps Lock Off")
-                    color: "#eceff4"
-                    font.family: osdRoot.appFont
-                    font.pixelSize: 12
-                    font.bold: true
-                    elide: Text.ElideRight
-                }
+                    spacing: 4
 
-                // Right-side value label
-                Text {
-                    Layout.preferredWidth: 42
-                    horizontalAlignment: Text.AlignRight
-                    visible: osdRoot.kind === "volume" || osdRoot.kind === "mic" || osdRoot.kind === "brightness" || osdRoot.kind === "kbd"
-                    text: {
-                        if (osdRoot.kind === "kbd") {
-                            return osdRoot.kbdLevel === 0 ? "Off" : (osdRoot.kbdLevel === 1 ? "Low" : "High")
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: {
+                                if (osdRoot.kind === "brightness") return "Brightness"
+                                if (osdRoot.kind === "kbd") return "Keyboard Light"
+                                if (osdRoot.kind === "mic") return "Microphone"
+                                if (osdRoot.kind === "media") return osdRoot.mediaText
+                                if (osdRoot.kind === "capslock") return osdRoot.capsOn ? "Caps Lock On" : "Caps Lock Off"
+                                return "Volume"
+                            }
+                            color: "#eceff4"
+                            font.family: osdRoot.appFont
+                            font.pixelSize: 12
+                            font.bold: true
+                            elide: Text.ElideRight
                         }
-                        return osdRoot.muted ? "Mute" : (osdRoot.percent + "%")
+
+                        Text {
+                            visible: osdRoot.isSliderKind
+                            text: {
+                                if (osdRoot.kind === "kbd") {
+                                    return osdRoot.kbdLevel === 0 ? "Off" : (osdRoot.kbdLevel === 1 ? "Low" : "High")
+                                }
+                                return osdRoot.muted ? "Mute" : (osdRoot.percent + "%")
+                            }
+                            color: osdRoot.accentColor
+                            font.family: osdRoot.appFont
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
                     }
-                    color: (osdRoot.kind !== "kbd" && osdRoot.muted) ? "#bf616a" : "#eceff4"
-                    font.family: osdRoot.appFont
-                    font.pixelSize: 12
-                    font.bold: true
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        height: 4
+                        radius: 2
+                        color: "#3b4252"
+                        visible: osdRoot.isSliderKind
+
+                        Rectangle {
+                            width: parent.width * (Math.min(100, Math.max(0, osdRoot.percent)) / 100)
+                            height: parent.height
+                            radius: 2
+                            color: osdRoot.accentColor
+                            Behavior on width { NumberAnimation { duration: 120 } }
+                        }
+                    }
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    hideTimer.stop()
+                    openAnim.stop()
+                    closeAnim.restart()
                 }
             }
         }

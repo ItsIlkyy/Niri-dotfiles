@@ -1,12 +1,18 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import ".."
 import Quickshell.Wayland
 
 PanelWindow {
     id: timeWindow
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property bool isOpen: false
     property bool use24Hour: false
     property int activeTab: 0 // 0 = Clock, 1 = Calendar
@@ -43,8 +49,8 @@ PanelWindow {
         right: true
     }
     margins {
-        top: 10
-        left: 10
+        top: 0
+        left: 0
     }
     color: "transparent"
 
@@ -221,9 +227,19 @@ PanelWindow {
     }
 
     Rectangle {
+        id: shadow
+        x: 4
+        y: 20
+        width: 308
+        height: (timeWindow.activeTab === 0 ? 276 : 336) + 8
+        radius: 17
+        color: "#00000066"
+    }
+
+    Rectangle {
         id: cardFocus
         x: 0
-        y: 0
+        y: 16
         width: 300
         height: timeWindow.activeTab === 0 ? 276 : 336
         Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -232,10 +248,12 @@ PanelWindow {
         scale: 0.92
         transformOrigin: Item.Left
         radius: 14
-        color: "#f22e3440"
-        border.width: 1
-        border.color: "#4c566a"
+        color: "transparent"
+        border.width: 0
+        clip: false
         focus: true
+
+        MergedCardBg { side: "left"; radius: 14; fillet: 14; wallOverlap: 3; color: "#f22e3440" }
 
         MouseArea {
             anchors.fill: parent

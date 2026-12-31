@@ -7,6 +7,10 @@ FocusScope {
     id: root
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
     signal returnFocus()
     signal requestClose()
 

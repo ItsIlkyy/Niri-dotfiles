@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import ".."
 import Quickshell.Wayland
 import Quickshell.Services.SystemTray
 
@@ -8,6 +9,11 @@ PanelWindow {
     id: trayWindow
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property bool isOpen: false
 
     anchors {
@@ -17,8 +23,8 @@ PanelWindow {
         right: true
     }
     margins {
-        bottom: 200
-        left: 10 
+        bottom: 184
+        left: 0
     }
     color: "transparent"
 
@@ -67,8 +73,19 @@ PanelWindow {
     }
 
     Rectangle {
+        id: shadow
+        x: 4
+        y: parent.height - 56
+        width: Math.max(44, trayRow.implicitWidth + 16) + 8
+        height: 52
+        radius: 13
+        color: "#00000066"
+    }
+
+    Rectangle {
         id: drawerCard
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: 16
         x: 0
         height: 44
         width: Math.max(44, trayRow.implicitWidth + 16)
@@ -76,10 +93,12 @@ PanelWindow {
         scale: 0.92
         transformOrigin: Item.Left
         radius: 10
-        color: "#f22e3440"
-        border.width: 1
-        border.color: "#4c566a"
+        color: "transparent"
+        border.width: 0
+        clip: false
         focus: true
+
+        MergedCardBg { side: "left"; radius: 10; fillet: 12; wallOverlap: 3; color: "#f22e3440" }
 
         MouseArea {
             anchors.fill: parent

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import ".."
 import Quickshell.Wayland
 import Quickshell.Io
 
@@ -9,6 +10,11 @@ PanelWindow {
 
     property string appFont: "FiraCode Nerd Font"
     property bool isOpen: false
+
+    // Color palette
+
+
+
 
     property int sinkVol: 50
     property bool sinkMuted: false
@@ -24,11 +30,11 @@ PanelWindow {
         left: true
     }
     margins {
-        left: 10
-        bottom: 10 
+        left: 0
+        bottom: 0
     }
     implicitWidth: 300
-    implicitHeight: 300 
+    implicitHeight: 330
     color: "transparent"
 
     visible: isOpen || closeAnim.running
@@ -228,15 +234,29 @@ PanelWindow {
         }
 
         Rectangle {
+            id: shadow
+            x: 4
+            y: 16
+            width: parent.width - 8
+            height: parent.height - 22
+            radius: 16
+            color: "#00000066"
+        }
+
+        Rectangle {
             id: card
             anchors.fill: parent
+            anchors.topMargin: 12
+            anchors.bottomMargin: 18
             radius: 13
-            color: "#2e3440"
-            border.width: 1
-            border.color: "#434c5e"
+            color: "transparent"
+            border.width: 0
+            clip: false
             opacity: 0.0
             scale: 0.96
             transformOrigin: Item.BottomRight
+
+            MergedCardBg { side: "left"; radius: 13; fillet: 10; wallOverlap: 3; color: "#2e3440" }
 
             ColumnLayout {
                 anchors.fill: parent

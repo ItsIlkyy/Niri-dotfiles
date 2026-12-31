@@ -7,6 +7,11 @@ Item {
     id: notifRoot
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property var notifModel: null
     property bool doNotDisturb: false
     signal toggleDnd()

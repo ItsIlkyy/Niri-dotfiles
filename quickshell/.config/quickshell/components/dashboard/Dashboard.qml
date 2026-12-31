@@ -4,11 +4,17 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Notifications
 import Quickshell.Io
+import ".."
 
 PanelWindow {
     id: dashWindow
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property bool isOpen: false
     property int activeTab: 0
     property bool doNotDisturb: false
@@ -17,11 +23,9 @@ PanelWindow {
     signal toggleKeepScreenOn()
 
     readonly property var navItems: [
-        { title: "Control Center", icon: "󰋜", accent: "#88c0d0" },
-        { title: "System Monitor", icon: "󰍛", accent: "#81a1c1" },
-        { title: "Notifications",  icon: "󰂚", accent: "#ebcb8b" },
-        { title: "Tasks & Todo",   icon: "󰄬", accent: "#a3be8c" },
-        { title: "Notes",          icon: "󰠮", accent: "#b48ead" }
+        { title: "Control Center", icon: "󰋜", accent: "#88c0d0", w: 1000, h: 660 },
+        { title: "System Monitor", icon: "󰍛", accent: "#81a1c1", w: 920, h: 660 },
+        { title: "Notifications",  icon: "󰂚", accent: "#ebcb8b", w: 720, h: 580 },
     ]
 
     anchors {
@@ -29,9 +33,6 @@ PanelWindow {
         bottom: true
         left: true
         right: true
-    }
-    margins {
-        left: 10
     }
     color: "transparent"
 
@@ -44,13 +45,19 @@ PanelWindow {
         if (activeTab === 0) controlTab.forceActiveFocus()
         else if (activeTab === 1) monitorTab.forceActiveFocus()
         else if (activeTab === 2) notifTab.forceActiveFocus()
-        else if (activeTab === 3) todoTab.forceActiveFocus()
-        else if (activeTab === 4) notesTab.forceActiveFocus()
         else rootFocus.forceActiveFocus()
     }
 
+    function revealContent() {
+        contentReveal.restart()
+        contentSlide.restart()
+    }
+
     onActiveTabChanged: {
-        if (isOpen) Qt.callLater(focusActiveTab)
+        if (isOpen) {
+            revealContent()
+            Qt.callLater(focusActiveTab)
+        }
     }
 
     function open(tabIdx) {
@@ -62,6 +69,7 @@ PanelWindow {
         closeAnim.stop()
         isOpen = true
         openAnim.restart()
+        revealContent()
         Qt.callLater(focusActiveTab)
     }
 
@@ -96,20 +104,42 @@ PanelWindow {
         activeTab = (activeTab - 1 + navItems.length) % navItems.length
     }
 
+    readonly property real frameThickness: 7
+
     ParallelAnimation {
         id: openAnim
-        NumberAnimation { target: shellRow; property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
-        NumberAnimation { target: shellRow; property: "scale"; from: 0.95; to: 1.0; duration: 200; easing.type: Easing.OutBack; easing.overshoot: 1.04 }
-        NumberAnimation { target: shellRow; property: "x"; from: -16; to: 0; duration: 190; easing.type: Easing.OutCubic }
+        NumberAnimation { target: dashPanel; property: "anchors.topMargin"; from: -(dashPanel.height + 20); to: dashWindow.frameThickness; duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { target: dashPanel; property: "opacity"; from: 0.0; to: 1.0; duration: 220; easing.type: Easing.OutCubic }
+        NumberAnimation { target: dashPanel; property: "scale"; from: 0.94; to: 1.0; duration: 300; easing.type: Easing.OutBack; easing.overshoot: 1.05 }
         onFinished: dashWindow.focusActiveTab()
     }
 
     ParallelAnimation {
         id: closeAnim
-        NumberAnimation { target: shellRow; property: "opacity"; to: 0.0; duration: 140; easing.type: Easing.InCubic }
-        NumberAnimation { target: shellRow; property: "scale"; to: 0.95; duration: 140; easing.type: Easing.InCubic }
-        NumberAnimation { target: shellRow; property: "x"; to: -16; duration: 140; easing.type: Easing.InCubic }
+        NumberAnimation { target: dashPanel; property: "anchors.topMargin"; to: -(dashPanel.height + 20); duration: 180; easing.type: Easing.InCubic }
+        NumberAnimation { target: dashPanel; property: "opacity"; to: 0.0; duration: 160; easing.type: Easing.InCubic }
+        NumberAnimation { target: dashPanel; property: "scale"; to: 0.96; duration: 160; easing.type: Easing.InCubic }
         onFinished: dashWindow.isOpen = false
+    }
+
+    NumberAnimation {
+        id: contentReveal
+        target: contentArea
+        property: "opacity"
+        from: 0.15
+        to: 1.0
+        duration: 220
+        easing.type: Easing.OutCubic
+    }
+
+    NumberAnimation {
+        id: contentSlide
+        target: contentInner
+        property: "anchors.topMargin"
+        from: 8
+        to: 0
+        duration: 260
+        easing.type: Easing.OutCubic
     }
 
     MouseArea {
@@ -117,350 +147,272 @@ PanelWindow {
         onClicked: dashWindow.close()
     }
 
-    Row {
-        id: shellRow
-        anchors.verticalCenter: parent.verticalCenter
-        x: 0
-        height: 620
-        spacing: 10
-        opacity: 0.0
-        scale: 0.95
-        transformOrigin: Item.Left
+    FocusScope {
+        id: rootFocus
+        anchors.fill: parent
+        focus: true
 
-        FocusScope {
-            id: rootFocus
-            width: leftRail.width + mainCard.width + 10
-            height: 620
-            focus: true
-
-            Keys.onEscapePressed: event => {
+        Keys.onEscapePressed: event => {
+            dashWindow.close()
+            event.accepted = true
+        }
+        Keys.onTabPressed: event => {
+            dashWindow.nextTab()
+            event.accepted = true
+        }
+        Keys.onBacktabPressed: event => {
+            dashWindow.prevTab()
+            event.accepted = true
+        }
+        Keys.onPressed: event => {
+            if (event.modifiers & Qt.AltModifier) {
+                if (event.key === Qt.Key_1) { dashWindow.activeTab = 0; event.accepted = true }
+                else if (event.key === Qt.Key_2) { dashWindow.activeTab = 1; event.accepted = true }
+                else if (event.key === Qt.Key_3) { dashWindow.activeTab = 2; event.accepted = true }
+                else if (event.key === Qt.Key_4) { dashWindow.activeTab = 3; event.accepted = true }
+                else if (event.key === Qt.Key_5) { dashWindow.activeTab = 4; event.accepted = true }
+            } else if (event.key === Qt.Key_W && !(event.modifiers & Qt.ControlModifier)) {
                 dashWindow.close()
+                Quickshell.execDetached(["qs", "ipc", "call", "wallpaper", "toggle"])
                 event.accepted = true
             }
-            Keys.onTabPressed: event => {
-                dashWindow.nextTab()
-                event.accepted = true
-            }
-            Keys.onBacktabPressed: event => {
-                dashWindow.prevTab()
-                event.accepted = true
-            }
-            Keys.onPressed: event => {
-                if (event.modifiers & Qt.AltModifier) {
-                    if (event.key === Qt.Key_1) { dashWindow.activeTab = 0; event.accepted = true }
-                    else if (event.key === Qt.Key_2) { dashWindow.activeTab = 1; event.accepted = true }
-                    else if (event.key === Qt.Key_3) { dashWindow.activeTab = 2; event.accepted = true }
-                    else if (event.key === Qt.Key_4) { dashWindow.activeTab = 3; event.accepted = true }
-                    else if (event.key === Qt.Key_5) { dashWindow.activeTab = 4; event.accepted = true }
-                } else if (event.key === Qt.Key_W && !(event.modifiers & Qt.ControlModifier)) {
-                    dashWindow.close()
-                    Quickshell.execDetached(["qs", "ipc", "call", "wallpaper", "toggle"])
-                    event.accepted = true
-                }
+        }
+
+        Rectangle {
+            id: shadow
+            x: (dashWindow.navItems[dashWindow.activeTab].w + 8) / 2 - 4
+            y: dashWindow.frameThickness + 4
+            width: dashWindow.navItems[dashWindow.activeTab].w + 8
+            height: dashWindow.navItems[dashWindow.activeTab].h + 8
+            radius: 25
+            color: "#00000066"
+        }
+
+        Rectangle {
+            id: dashPanel
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: dashWindow.frameThickness
+            width: dashWindow.navItems[dashWindow.activeTab].w
+            height: dashWindow.navItems[dashWindow.activeTab].h
+            radius: 22
+            color: "transparent"
+            border.width: 0
+            clip: false
+            opacity: 0.0
+            transformOrigin: Item.Top
+
+            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+
+            MouseArea {
+                anchors.fill: parent
             }
 
-            Row {
+            // Merged background joins to the screen frame
+            MergedCardBg { side: "top"; radius: dashPanel.radius; fillet: 16; wallOverlap: 3; color: "#f22e3440" }
+
+            ColumnLayout {
                 anchors.fill: parent
-                spacing: 10
+                anchors.margins: 16
+                spacing: 8
 
                 // =================================================
-                // LEFT VERTICAL NAVIGATION RAIL
+                // TOP TAB BAR (icon over label, fluid underline)
+                // =================================================
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 52
+                    Layout.minimumHeight: 52
+                    Layout.maximumHeight: 52
+                    spacing: 8
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        RowLayout {
+                            id: tabsRow
+                            property int childRevision: 0
+                            onChildrenChanged: childRevision++
+                            anchors.fill: parent
+                            spacing: 4
+
+                            Repeater {
+                                model: dashWindow.navItems
+
+                                Item {
+                                    id: tabSlot
+                                    readonly property bool isCurrent: index === dashWindow.activeTab
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.topMargin: 1
+                                        anchors.bottomMargin: 7
+                                        radius: 12
+                                        color: (tabMouse.containsMouse && !tabSlot.isCurrent) ? "#333b49" : "transparent"
+                                        Behavior on color { ColorAnimation { duration: 140 } }
+
+                                        Column {
+                                            anchors.centerIn: parent
+                                            spacing: 2
+
+                                            Text {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                text: modelData.icon
+                                                color: tabSlot.isCurrent
+                                                       ? modelData.accent
+                                                       : (tabMouse.containsMouse ? "#c7d0de" : "#7b88a1")
+                                                font.family: dashWindow.appFont
+                                                font.pixelSize: 16
+                                                Behavior on color { ColorAnimation { duration: 140 } }
+                                            }
+                                            Text {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                text: modelData.title
+                                                color: tabSlot.isCurrent ? modelData.accent : "#7b88a1"
+                                                font.family: dashWindow.appFont
+                                                font.pixelSize: 10
+                                                font.bold: tabSlot.isCurrent
+                                                Behavior on color { ColorAnimation { duration: 140 } }
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            anchors.top: parent.top
+                                            anchors.right: parent.right
+                                            anchors.topMargin: 3
+                                            anchors.rightMargin: 6
+                                            width: 7
+                                            height: 7
+                                            radius: 3.5
+                                            color: "#ebcb8b"
+                                            visible: index === 2 && dashWindow.notifServer && dashWindow.notifServer.trackedNotifications.values.length > 0
+                                        }
+
+                                        MouseArea {
+                                            id: tabMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (dashWindow.activeTab !== index) dashWindow.activeTab = index
+                                                dashWindow.focusActiveTab()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            id: tabIndicator
+                            readonly property Item currentItem: {
+                                let rev = tabsRow.childRevision
+                                return tabsRow.children[dashWindow.activeTab] || null
+                            }
+                            x: currentItem ? currentItem.x + currentItem.width * 0.28 : 0
+                            width: currentItem ? currentItem.width * 0.44 : 0
+                            y: parent.height - 5
+                            height: 3
+                            radius: 1.5
+                            z: 2
+                            color: dashWindow.navItems[dashWindow.activeTab].accent
+                            Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: 180 } }
+                        }
+                    }
+
+                    
+                }
+
+                // Divider under tabs
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: "#3b4252"
+                }
+
+                // =================================================
+                // HINT ROW
                 // =================================================
                 Rectangle {
-                    id: leftRail
-                    width: 54
-                    height: parent.height
-                    radius: 16
-                    color: "#f2242933"
+                    Layout.alignment: Qt.AlignLeft
+                    Layout.preferredWidth: hintTxt.implicitWidth + 16
+                    Layout.preferredHeight: 22
+                    radius: 6
+                    color: "#242933"
                     border.width: 1
                     border.color: "#3b4252"
 
-                    ColumnLayout {
+                    Text {
+                        id: hintTxt
                         anchors.fill: parent
-                        anchors.topMargin: 12
-                        anchors.bottomMargin: 12
-                        spacing: 8
-
-                        Repeater {
-                            model: dashWindow.navItems
-
-                            Rectangle {
-                                Layout.alignment: Qt.AlignHCenter
-                                width: 38
-                                height: 38
-                                radius: 11
-                                readonly property bool isCurrent: index === dashWindow.activeTab
-                                color: isCurrent
-                                       ? modelData.accent
-                                       : (railMouse.containsMouse ? "#3b4252" : "transparent")
-                                Behavior on color { ColorAnimation { duration: 120 } }
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData.icon
-                                    color: isCurrent ? "#242933" : "#d8dee9"
-                                    font.family: dashWindow.appFont
-                                    font.pixelSize: 17
-                                }
-
-                                Rectangle {
-                                    anchors.top: parent.top
-                                    anchors.right: parent.right
-                                    anchors.margins: 4
-                                    width: 7
-                                    height: 7
-                                    radius: 3.5
-                                    color: isCurrent ? "#242933" : "#ebcb8b"
-                                    visible: index === 2 && dashWindow.notifServer && dashWindow.notifServer.trackedNotifications.values.length > 0
-                                }
-
-                                MouseArea {
-                                    id: railMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        dashWindow.activeTab = index
-                                        dashWindow.focusActiveTab()
-                                    }
-                                }
-                            }
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        text: {
+                            if (dashWindow.activeTab === 0) return "Tab: tabs • Arrows/hjkl: move • ↑↓: sliders • Enter: toggle"
+                            if (dashWindow.activeTab === 1) return "Tab: tabs • hjkl/Arrows: inspect • r: refresh"
+                            if (dashWindow.activeTab === 2) return "Tab: tabs • jk: select • x: dismiss • c: clear • d: DND"
+                            if (dashWindow.activeTab === 3) return "Tab: tabs • i: add • jk: select • Space: done • x: del"
+                            return "Tab: tabs • /: search • jk: select • Enter: edit • n: new"
                         }
-
-                        Item { Layout.fillHeight: true }
-
-                        Rectangle {
-                            Layout.alignment: Qt.AlignHCenter
-                            width: 38
-                            height: 38
-                            radius: 11
-                            color: wallRailM.containsMouse ? "#3b4252" : "transparent"
-                            Behavior on color { ColorAnimation { duration: 120 } }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: "󰸉"
-                                color: "#8f9bb3"
-                                font.family: dashWindow.appFont
-                                font.pixelSize: 16
-                            }
-                            MouseArea {
-                                id: wallRailM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    dashWindow.close()
-                                    Quickshell.execDetached(["qs", "ipc", "call", "wallpaper", "toggle"])
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            Layout.alignment: Qt.AlignHCenter
-                            width: 38
-                            height: 38
-                            radius: 11
-                            color: pwrRailM.containsMouse ? "#3b4252" : "transparent"
-                            Behavior on color { ColorAnimation { duration: 120 } }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: "󰐥"
-                                color: pwrRailM.containsMouse ? "#bf616a" : "#8f9bb3"
-                                font.family: dashWindow.appFont
-                                font.pixelSize: 16
-                            }
-                            MouseArea {
-                                id: pwrRailM
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    dashWindow.activeTab = 0
-                                    controlTab.focusPowerOff()
-                                }
-                            }
-                        }
+                        color: "#7b88a1"
+                        font.family: dashWindow.appFont
+                        font.pixelSize: 10
                     }
                 }
 
                 // =================================================
-                // RIGHT MAIN CONTENT CARD
+                // CONTENT (morphs with the panel)
                 // =================================================
-                Rectangle {
-                    id: mainCard
-                    width: 780
-                    height: parent.height
-                    radius: 18
-                    color: "#f52e3440"
-                    border.width: 1
-                    border.color: "#434c5e"
+                Item {
+                    id: contentArea
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
 
-                    MouseArea {
+                    Item {
+                        id: contentInner
                         anchors.fill: parent
-                    }
+                        anchors.topMargin: 0
 
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 18
-                        spacing: 14
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 34
-                            Layout.maximumHeight: 34
-                            spacing: 10
-
-                            Text {
-                                Layout.minimumWidth: implicitWidth
-                                text: dashWindow.navItems[dashWindow.activeTab].title
-                                color: "#eceff4"
-                                font.family: dashWindow.appFont
-                                font.pixelSize: 19
-                                font.bold: true
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.maximumWidth: hintTxt.implicitWidth + 16
-                                Layout.preferredHeight: 22
-                                radius: 6
-                                color: "#242933"
-                                border.width: 1
-                                border.color: "#3b4252"
-
-                                Text {
-                                    id: hintTxt
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    verticalAlignment: Text.AlignVCenter
-                                    elide: Text.ElideRight
-                                    text: {
-                                        if (dashWindow.activeTab === 0) return "Tab: tabs • hjkl/Arrows: move • Enter: toggle"
-                                        if (dashWindow.activeTab === 1) return "Tab: tabs • hjkl/Arrows: inspect • r: refresh"
-                                        if (dashWindow.activeTab === 2) return "Tab: tabs • jk: select • x: dismiss • c: clear • d: DND"
-                                        if (dashWindow.activeTab === 3) return "Tab: tabs • i: add • jk: select • Space: done • x: del"
-                                        return "Tab: tabs • /: search • jk: select • Enter: edit • n: new"
-                                    }
-                                    color: "#7b88a1"
-                                    font.family: dashWindow.appFont
-                                    font.pixelSize: 10
-                                }
-                            }
-
-                            Item { Layout.fillWidth: true }
-
-                            Rectangle {
-                                width: 32
-                                height: 32
-                                radius: 9
-                                visible: dashWindow.activeTab === 3 || dashWindow.activeTab === 4
-                                color: addHeaderM.containsMouse ? "#434c5e" : "#3b4252"
-                                border.width: 1
-                                border.color: "#4c566a"
-                                Behavior on color { ColorAnimation { duration: 100 } }
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "+"
-                                    color: "#eceff4"
-                                    font.family: dashWindow.appFont
-                                    font.pixelSize: 16
-                                    font.bold: true
-                                }
-                                MouseArea {
-                                    id: addHeaderM
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (dashWindow.activeTab === 3) todoTab.focusInput()
-                                        else if (dashWindow.activeTab === 4) notesTab.startNewNote()
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                width: 32
-                                height: 32
-                                radius: 9
-                                color: closeHeaderM.containsMouse ? "#bf616a" : "#3b4252"
-                                border.width: 1
-                                border.color: closeHeaderM.containsMouse ? "#bf616a" : "#4c566a"
-                                Behavior on color { ColorAnimation { duration: 100 } }
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "✕"
-                                    color: closeHeaderM.containsMouse ? "#242933" : "#d8dee9"
-                                    font.family: dashWindow.appFont
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                }
-                                MouseArea {
-                                    id: closeHeaderM
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: dashWindow.close()
-                                }
-                            }
+                        ControlTab {
+                            id: controlTab
+                            anchors.fill: parent
+                            visible: dashWindow.activeTab === 0
+                            isActive: dashWindow.visible && dashWindow.activeTab === 0
+                            appFont: dashWindow.appFont
+                            doNotDisturb: dashWindow.doNotDisturb
+                            keepScreenOn: dashWindow.keepScreenOn
+                            onToggleDnd: dashWindow.doNotDisturb = !dashWindow.doNotDisturb
+                            onToggleKeepScreenOn: dashWindow.toggleKeepScreenOn()
+                            onRequestClose: dashWindow.close()
                         }
 
-                        Item {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-
-                            ControlTab {
-                                id: controlTab
-                                anchors.fill: parent
-                                visible: dashWindow.activeTab === 0
-                                isActive: dashWindow.visible && dashWindow.activeTab === 0
-                                appFont: dashWindow.appFont
-                                doNotDisturb: dashWindow.doNotDisturb
-                                keepScreenOn: dashWindow.keepScreenOn
-                                onToggleDnd: dashWindow.doNotDisturb = !dashWindow.doNotDisturb
-                                onToggleKeepScreenOn: dashWindow.toggleKeepScreenOn()
-                                onRequestClose: dashWindow.close()
-                            }
-
-                            MonitorTab {
-                                id: monitorTab
-                                anchors.fill: parent
-                                visible: dashWindow.activeTab === 1
-                                isActive: dashWindow.visible && dashWindow.activeTab === 1
-                                appFont: dashWindow.appFont
-                            }
-
-                            NotifTab {
-                                id: notifTab
-                                anchors.fill: parent
-                                visible: dashWindow.activeTab === 2
-                                appFont: dashWindow.appFont
-                                notifModel: dashWindow.notifServer ? dashWindow.notifServer.trackedNotifications : null
-                                doNotDisturb: dashWindow.doNotDisturb
-                                onToggleDnd: dashWindow.doNotDisturb = !dashWindow.doNotDisturb
-                            }
-
-                            TodoTab {
-                                id: todoTab
-                                anchors.fill: parent
-                                visible: dashWindow.activeTab === 3
-                                appFont: dashWindow.appFont
-                                onReturnFocus: todoTab.forceActiveFocus()
-                            }
-
-                            NotesTab {
-                                id: notesTab
-                                anchors.fill: parent
-                                visible: dashWindow.activeTab === 4
-                                appFont: dashWindow.appFont
-                                onReturnFocus: notesTab.forceActiveFocus()
-                                onRequestClose: dashWindow.close()
-                            }
+                        MonitorTab {
+                            id: monitorTab
+                            anchors.fill: parent
+                            visible: dashWindow.activeTab === 1
+                            isActive: dashWindow.visible && dashWindow.activeTab === 1
+                            appFont: dashWindow.appFont
                         }
+
+                        NotifTab {
+                            id: notifTab
+                            anchors.fill: parent
+                            visible: dashWindow.activeTab === 2
+                            appFont: dashWindow.appFont
+                            notifModel: dashWindow.notifServer ? dashWindow.notifServer.trackedNotifications : null
+                            doNotDisturb: dashWindow.doNotDisturb
+                            onToggleDnd: dashWindow.doNotDisturb = !dashWindow.doNotDisturb
+                        }
+
                     }
                 }
             }

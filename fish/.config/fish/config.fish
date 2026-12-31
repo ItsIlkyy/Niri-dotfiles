@@ -1,3 +1,7 @@
+# Default editor (OpenCode prompt.editor, git, etc.)
+set -gx EDITOR nvim
+set -gx VISUAL nvim
+
 #Niri
 if status is-login
     and test (tty) = "/dev/tty1"

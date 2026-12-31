@@ -10,6 +10,11 @@ ShellRoot {
     id: root
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property bool barVisible: true
     property bool keepScreenOn: false
 
@@ -30,6 +35,7 @@ ShellRoot {
     // =========================================================
     // COMPONENTS
     // =========================================================
+
     BluetoothPopup {
         id: bluetoothPopup
         appFont: root.appFont
@@ -40,36 +46,67 @@ ShellRoot {
         appFont: root.appFont
     }
 
+    ProjectMenu {
+        id: projectMenu
+        appFont: root.appFont
+    }
+
+    ClipboardMenu {
+        id: clipboardMenu
+        appFont: root.appFont
+    }
+
     Wallpaper {
         id: wallpaperManager
+        appFont: root.appFont
     }
 
     OsdPopup {
         id: osdPopup
+        appFont: root.appFont
     }
 
     BatteryMonitor {
         id: batteryMonitor
+        appFont: root.appFont
+    }
+
+    // Auto-pause live wallpaper on battery, resume when plugged in (handles "Not charging" at 80% cap)
+    Connections {
+        target: batteryMonitor
+        function onCurrentStatusChanged() {
+            if (batteryMonitor.currentStatus === "Discharging") {
+                wallpaperManager.setPaused(true)
+            } else if (batteryMonitor.isPluggedStatus(batteryMonitor.currentStatus)) {
+                wallpaperManager.setPaused(false)
+            }
+        }
     }
 
     Lockscreen {
         id: lockscreen
-        startLocked: true
+        startLocked: false
         keepScreenOn: root.keepScreenOn
     }
 
     Bar {
         id: topBar
+        appFont: root.appFont
         trayOpen: trayDrawer.isOpen
         batteryOpen: batteryPopup.isOpen
         wifiOpen: wifiPopup.isOpen
         bluetoothOpen: bluetoothPopup.isOpen
-        onOpenTimeTab: tabIndex => timePopup.openWithTab(tabIndex)
-        onToggleTray: trayDrawer.toggle()
-        onToggleBattery: batteryPopup.toggle()
-        onToggleWifi: wifiPopup.toggle()
-        onToggleBluetooth: bluetoothPopup.toggle()
-        onToggleDashboard: dashboardPopup.toggle()
+        onOpenTimeTab: tabIndex => { root.closeOtherPopups("timePopup"); timePopup.openWithTab(tabIndex) }
+        onToggleTray: () => { root.closeOtherPopups("trayDrawer"); trayDrawer.toggle() }
+        onToggleBattery: () => { root.closeOtherPopups("batteryPopup"); batteryPopup.toggle() }
+        onToggleWifi: () => { root.closeOtherPopups("wifiPopup"); wifiPopup.toggle() }
+        onToggleBluetooth: () => { root.closeOtherPopups("bluetoothPopup"); bluetoothPopup.toggle() }
+        onToggleDashboard: () => { root.closeOtherPopups("dash"); dashboardPopup.toggle() }
+        visible: root.barVisible
+    }
+
+    ScreenFrame {
+        id: screenFrame
         visible: root.barVisible
     }
 
@@ -107,6 +144,21 @@ ShellRoot {
         id: wifiPopup
     }
 
+    // Only one popup open at a time: close all others when one opens.
+    function closeOtherPopups(exceptId: string) {
+        if (timePopup.isOpen && exceptId !== "timePopup" && typeof timePopup.close === "function") timePopup.close()
+        if (trayDrawer.isOpen && exceptId !== "trayDrawer" && typeof trayDrawer.close === "function") trayDrawer.close()
+        if (audioPopup.isOpen && exceptId !== "audioPopup" && typeof audioPopup.close === "function") audioPopup.close()
+        if (wifiPopup.isOpen && exceptId !== "wifiPopup" && typeof wifiPopup.close === "function") wifiPopup.close()
+        if (bluetoothPopup.isOpen && exceptId !== "bluetoothPopup" && typeof bluetoothPopup.close === "function") bluetoothPopup.close()
+        if (batteryPopup.isOpen && exceptId !== "batteryPopup" && typeof batteryPopup.close === "function") batteryPopup.close()
+        if (projectMenu.isOpen && exceptId !== "projectMenu" && typeof projectMenu.close === "function") projectMenu.close()
+        if (clipboardMenu.isOpen && exceptId !== "clipboardMenu" && typeof clipboardMenu.close === "function") clipboardMenu.close()
+        if (dashboardPopup.isOpen && exceptId !== "dash" && typeof dashboardPopup.close === "function") dashboardPopup.close()
+        if (appLauncher.isOpen && exceptId !== "appLauncher" && typeof appLauncher.close === "function") appLauncher.close()
+        if (osdPopup.isOpen && exceptId !== "osdPopup" && typeof osdPopup.close === "function") osdPopup.close()
+    }
+
     // =========================================================
     // IPC HANDLERS
     // =========================================================
@@ -114,6 +166,7 @@ ShellRoot {
         target: "audio"
 
         function toggle(): void {
+            root.closeOtherPopups("audioPopup")
             audioPopup.toggle()
         }
     }
@@ -127,17 +180,56 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "projectMenu"
+
+        function toggle(): void {
+            root.closeOtherPopups("projectMenu")
+            projectMenu.toggle()
+        }
+
+        function open(): void {
+            root.closeOtherPopups("projectMenu")
+            projectMenu.open()
+        }
+
+        function close(): void {
+            projectMenu.close()
+        }
+    }
+
+    IpcHandler {
+        target: "clipboard"
+
+        function toggle(): void {
+            root.closeOtherPopups("clipboardMenu")
+            clipboardMenu.toggle()
+        }
+
+        function open(): void {
+            root.closeOtherPopups("clipboardMenu")
+            clipboardMenu.open()
+        }
+
+        function close(): void {
+            clipboardMenu.close()
+        }
+    }
+
+    IpcHandler {
         target: "dashboard"
 
         function toggle(): void {
+            root.closeOtherPopups("dash")
             dashboardPopup.toggle()
         }
 
         function openTab(index: int): void {
+            root.closeOtherPopups("dash")
             dashboardPopup.open(index)
         }
 
         function toggleTab(index: int): void {
+            root.closeOtherPopups("dash")
             dashboardPopup.toggleTab(index)
         }
     }
@@ -146,6 +238,7 @@ ShellRoot {
         target: "launcher"
 
         function toggle(): void {
+            root.closeOtherPopups("appLauncher")
             appLauncher.toggle()
         }
     }
@@ -164,12 +257,25 @@ ShellRoot {
         function set(path: string): void {
             wallpaperManager.setWallpaper(path)
         }
+
+        function togglePause(): void {
+            wallpaperManager.togglePause()
+        }
+
+        function pause(): void {
+            wallpaperManager.setPaused(true)
+        }
+
+        function resume(): void {
+            wallpaperManager.setPaused(false)
+        }
     }
 
     IpcHandler {
         target: "battery"
 
         function toggle(): void {
+            root.closeOtherPopups("batteryPopup")
             batteryPopup.toggle()
         }
     }
@@ -178,6 +284,7 @@ ShellRoot {
         target: "calendar"
 
         function toggle(): void {
+            root.closeOtherPopups("timePopup")
             timePopup.openWithTab(0)
         }
     }

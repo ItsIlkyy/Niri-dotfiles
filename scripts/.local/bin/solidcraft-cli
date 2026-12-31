@@ -1,0 +1,8 @@
+#!/bin/sh
+# solidcraft-cli wrapper written by the SolidCraft AppImage
+app="/home/zb/Art/solidcraft-0.67.1-linux-x86_64.AppImage"
+if [ ! -f "$app" ]; then
+  echo "solidcraft-cli: the SolidCraft AppImage this command starts is no longer at $app; open SolidCraft once from where it is now to update this command, or delete $0" >&2
+  exit 127
+fi
+SOLIDCRAFT_APPIMAGE_CLI=1 exec "$app" "$@"

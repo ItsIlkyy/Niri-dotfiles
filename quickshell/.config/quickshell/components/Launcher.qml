@@ -8,6 +8,11 @@ PanelWindow {
     id: launcherWindow
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property bool isOpen: false
     property bool editMode: false
     property int activeTab: 0 // 0: Apps, 1: Files, 2: System, 3: Hidden
@@ -372,36 +377,19 @@ PanelWindow {
     ParallelAnimation {
         id: openAnim
         NumberAnimation {
-            target: backdrop
-            property: "opacity"
-            from: 0.0
-            to: 1.0
-            duration: 160
-            easing.type: Easing.OutCubic
-        }
-        NumberAnimation {
             target: mainCard
             property: "opacity"
             from: 0.0
             to: 1.0
-            duration: 160
+            duration: 220
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: mainCard
-            property: "scale"
-            from: 0.95
-            to: 1.0
-            duration: 180
-            easing.type: Easing.OutBack
-            easing.overshoot: 1.04
-        }
-        NumberAnimation {
-            target: mainCard
-            property: "anchors.verticalCenterOffset"
-            from: 14
-            to: 0
-            duration: 180
+            property: "anchors.bottomMargin"
+            from: -(mainCard.height + 20)
+            to: 7
+            duration: 220
             easing.type: Easing.OutCubic
         }
         onFinished: searchInput.forceActiveFocus()
@@ -411,31 +399,17 @@ PanelWindow {
     ParallelAnimation {
         id: closeAnim
         NumberAnimation {
-            target: backdrop
-            property: "opacity"
-            to: 0.0
-            duration: 130
-            easing.type: Easing.InCubic
-        }
-        NumberAnimation {
             target: mainCard
             property: "opacity"
             to: 0.0
-            duration: 130
+            duration: 150
             easing.type: Easing.InCubic
         }
         NumberAnimation {
             target: mainCard
-            property: "scale"
-            to: 0.95
-            duration: 130
-            easing.type: Easing.InCubic
-        }
-        NumberAnimation {
-            target: mainCard
-            property: "anchors.verticalCenterOffset"
-            to: 12
-            duration: 130
+            property: "anchors.bottomMargin"
+            to: -(mainCard.height + 20)
+            duration: 150
             easing.type: Easing.InCubic
         }
         onFinished: launcherWindow.isOpen = false
@@ -471,36 +445,37 @@ PanelWindow {
         }
     }
 
-    // Animated screen dim backdrop
-    Rectangle {
-        id: backdrop
+    // Click outside the card to close
+    MouseArea {
         anchors.fill: parent
-        color: "#66181c24"
-        opacity: 0.0
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: launcherWindow.close()
-        }
+        onClicked: launcherWindow.close()
     }
 
     // --- Main Floating Nord Card ---
     Rectangle {
+        id: shadow
+        x: (parent.width - 550) / 2 + 4
+        y: parent.height - 583 + 4
+        width: 558
+        height: 584
+        radius: 23
+        color: "#00000066"
+    }
+
+    Rectangle {
         id: mainCard
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 7
         width: 550
         height: 576
         radius: 20
-        color: "#f4242933"
-        border.width: 1.5
-        border.color: launcherWindow.isCommandMode
-                      ? "#ebcb8b"
-                      : (launcherWindow.editMode ? "#a3be8c" : "#4c566a")
+        color: "transparent"
+        border.width: 0
+        clip: false
         opacity: 0.0
-        scale: 0.95
 
-        Behavior on border.color { ColorAnimation { duration: 130 } }
+        MergedCardBg { side: "bottom"; radius: 20; fillet: 16; wallOverlap: 3; color: "#f22e3440" }
 
         MouseArea {
             anchors.fill: parent

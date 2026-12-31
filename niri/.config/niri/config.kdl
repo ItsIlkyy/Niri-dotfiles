@@ -1,12 +1,13 @@
 // =========================================================
 // INCLUDES & ENVIRONMENT
 // =========================================================
-include "monitor.kdl"
 include "animations/tv_crt.kdl"
 
 environment {
     ELECTRON_OZONE_PLATFORM_HINT "auto"
     GDK_SCALE "1.0"
+    XDG_CURRENT_DESKTOP "niri"
+    XDG_SESSION_TYPE "wayland"
 }
 
 // =========================================================
@@ -50,7 +51,7 @@ overview {
 }
 
 layout {
-    gaps 10
+    gaps 20 
     background-color "transparent"
     always-center-single-column
     center-focused-column "never"
@@ -80,6 +81,8 @@ layout {
 // =========================================================
 spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPLAY" "DISPLAY" "XDG_CURRENT_DESKTOP"
 spawn-at-startup "quickshell"
+spawn-at-startup "wl-paste" "--type" "text" "--watch" "cliphist" "store"
+spawn-at-startup "wl-paste" "--type" "image" "--watch" "cliphist" "store"
 
 layer-rule {
     match namespace="^quickshell-wallpaper$"
@@ -104,6 +107,8 @@ window-rule {
 
 window-rule {
     match app-id="librewolf"
+    match app-id="Emacs"
+    match app-id="discord"
     match app-id="obs"
     match app-id="cemu"
     match app-id="arduino-ide"
@@ -128,6 +133,7 @@ window-rule {
 window-rule {
     match app-id="kitty"
     match app-id="zapfast"
+    match app-id="Emacs"
 
     opacity 0.80
     background-effect {
@@ -151,6 +157,8 @@ binds {
     Mod+M           hotkey-overlay-title="Battery Popup"     { spawn "qs" "ipc" "call" "battery" "toggle"; }
     Mod+C           hotkey-overlay-title="Clock Popup"       { spawn "qs" "ipc" "call" "calendar" "toggle"; }
     Mod+W           hotkey-overlay-title="Wifi Popup"        { spawn "qs" "ipc" "call" "wifi" "toggle"; }
+    Mod+P           hotkey-overlay-title="Projector"         { spawn "qs" "ipc" "call" "projectMenu" "toggle"; }
+    Mod+V           hotkey-overlay-title="Clipboard"         { spawn "qs" "ipc" "call" "clipboard" "toggle"; }
     Mod+Shift+O     hotkey-overlay-title="Wallpaper Picker"  { spawn "qs" "ipc" "call" "wallpaper" "toggle"; }
     Mod+X           hotkey-overlay-title="Lock Session"      { spawn "qs" "ipc" "call" "lockscreen" "lock"; }
     Mod+Shift+Slash { show-hotkey-overlay; }
@@ -169,7 +177,7 @@ binds {
     Alt+Print       { screenshot-window; }
 
 // --- Audio, Brightness & Media ---
-    Alt+F                 allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume up & wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    Alt+F                 allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume up & wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"; }
     Alt+A                 allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume down & wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
     XF86AudioRaiseVolume  allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume up & wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"; }
     XF86AudioLowerVolume  allow-when-locked=true { spawn "sh" "-c" "qs ipc call osd volume down & wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }

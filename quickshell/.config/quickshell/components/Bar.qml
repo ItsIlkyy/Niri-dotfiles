@@ -22,15 +22,29 @@ PanelWindow {
     property bool trayOpen: false
     property bool batteryOpen: false
 
+    property int barWidth: 48
+    property color railBg: "#2e3440"
+    property color railBorder: "#4c566a"
+    property color cellBg: "#3b4252"
+    property color cellHover: "#434c5e"
+    property int cellRadius: 4
+
     anchors {
         top: true
         bottom: true
         left: true
     }
-    implicitWidth: 48
-    color: "#242933"
+    implicitWidth: barWidth
+    exclusionMode: ExclusionMode.Normal
+    exclusiveZone: barWidth
+    color: "transparent"
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+    property color frameColor: "#2e3440"
+    property color accentColor: "#d2a8ff"
+    property color shadowColor: "#00000066"
     property bool use24Hour: false
     property int brightPercent: 50
     property bool wifiConnected: true
@@ -148,13 +162,6 @@ PanelWindow {
     }
 
     Timer {
-        id: wifiSyncDelay
-        interval: 1500
-        repeat: false
-        onTriggered: wifiProc.running = true
-    }
-
-    Timer {
         interval: 5000
         running: true
         repeat: true
@@ -162,38 +169,48 @@ PanelWindow {
         onTriggered: wifiProc.running = true
     }
 
+    // Flush-docked rail background (blends into the screen frame, no seam border)
+    Rectangle {
+        anchors.fill: parent
+        color: root.railBg
+    }
+
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: 6
-        anchors.bottomMargin: 6
-        spacing: 8
+        anchors.topMargin: 10
+        anchors.bottomMargin: 10
+        anchors.leftMargin: 4
+        anchors.rightMargin: 5
+        spacing: 6
 
-        // --- TOP 1: Clock (Left-click: Clock View | Right-click: 12h / 24h) ---
+        // --- TOP 1: Clock ---
         Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            width: 36
-            height: 74
-            radius: 6
-            color: clockMouse.containsMouse ? "#3b4252" : "#2e3440"
-            Behavior on color { ColorAnimation { duration: 120 } }
+            Layout.fillWidth: true
+            height: 70
+            radius: root.cellRadius
+            color: clockMouse.containsMouse ? root.cellHover : root.cellBg
+            border.width: 1
+            border.color: clockMouse.containsMouse ? "#88c0d0" : root.railBorder
+            Behavior on color { ColorAnimation { duration: 100 } }
+            Behavior on border.color { ColorAnimation { duration: 100 } }
 
             Column {
                 anchors.centerIn: parent
-                spacing: 3
+                spacing: 2
 
                 Text {
                     text: "󰥔"
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: "#ebcb8b"
                     font.family: root.appFont
-                    font.pixelSize: 15
+                    font.pixelSize: 14
                 }
                 Text {
                     id: hourText
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: "#ebcb8b"
                     font.family: root.appFont
-                    font.pixelSize: 14
+                    font.pixelSize: 13
                     font.bold: true
                 }
                 Text {
@@ -201,7 +218,7 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: "#ebcb8b"
                     font.family: root.appFont
-                    font.pixelSize: 14
+                    font.pixelSize: 13
                     font.bold: true
                 }
             }
@@ -216,39 +233,41 @@ PanelWindow {
                     if (mouse.button === Qt.RightButton) {
                         root.use24Hour = !root.use24Hour
                         root.updateClock()
-                    } else if (mouse.button === Qt.LeftButton) {
+                    } else {
                         root.openTimeTab(0)
                     }
                 }
             }
         }
 
-        // --- TOP 2: Date (Left-click: Calendar View) ---
+        // --- TOP 2: Date ---
         Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            width: 36
-            height: 74
-            radius: 6
-            color: dateMouse.containsMouse ? "#3b4252" : "#2e3440"
-            Behavior on color { ColorAnimation { duration: 120 } }
+            Layout.fillWidth: true
+            height: 70
+            radius: root.cellRadius
+            color: dateMouse.containsMouse ? root.cellHover : root.cellBg
+            border.width: 1
+            border.color: dateMouse.containsMouse ? "#a3be8c" : root.railBorder
+            Behavior on color { ColorAnimation { duration: 100 } }
+            Behavior on border.color { ColorAnimation { duration: 100 } }
 
             Column {
                 anchors.centerIn: parent
-                spacing: 3
+                spacing: 2
 
                 Text {
                     text: "󰃭"
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: "#a3be8c"
                     font.family: root.appFont
-                    font.pixelSize: 15
+                    font.pixelSize: 14
                 }
                 Text {
                     id: dayText
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: "#a3be8c"
                     font.family: root.appFont
-                    font.pixelSize: 14
+                    font.pixelSize: 13
                     font.bold: true
                 }
                 Text {
@@ -256,7 +275,7 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: "#a3be8c"
                     font.family: root.appFont
-                    font.pixelSize: 14
+                    font.pixelSize: 13
                     font.bold: true
                 }
             }
@@ -270,18 +289,18 @@ PanelWindow {
             }
         }
 
-        // Top middle gap
         Item { Layout.fillHeight: true }
 
-        // --- CENTER: Cava Audio Visualizer (30 bars - Click to open Dashboard) ---
+        // --- CENTER: Cava Visualizer ---
         Rectangle {
-            id: cavaCard
-            Layout.alignment: Qt.AlignHCenter
-            width: 36
+            Layout.fillWidth: true
             height: 162
-            radius: 6
-            color: cavaMouse.containsMouse ? "#3b4252" : "#2e3440"
-            Behavior on color { ColorAnimation { duration: 120 } }
+            radius: root.cellRadius
+            color: cavaMouse.containsMouse ? root.cellHover : root.cellBg
+            border.width: 1
+            border.color: cavaMouse.containsMouse ? "#81a1c1" : root.railBorder
+            Behavior on color { ColorAnimation { duration: 100 } }
+            Behavior on border.color { ColorAnimation { duration: 100 } }
 
             Column {
                 anchors.centerIn: parent
@@ -292,7 +311,7 @@ PanelWindow {
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         height: 3
-                        radius: 1.5
+                        radius: 1
                         width: Math.max(3, root.cavaBars[index] || 0)
                         color: "#81a1c1"
                         Behavior on width { NumberAnimation { duration: 45 } }
@@ -309,27 +328,27 @@ PanelWindow {
             }
         }
 
-        // Bottom middle gap
         Item { Layout.fillHeight: true }
 
-        // --- System Tray Toggle Button (>) ---
+        // --- System Tray Toggle ---
         Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            width: 36
+            Layout.fillWidth: true
             height: 36
-            radius: 6
+            radius: root.cellRadius
             visible: SystemTray.items.values.length > 0
-            color: (trayBtnMouse.containsMouse || root.trayOpen) ? "#3b4252" : "#2e3440"
-            Behavior on color { ColorAnimation { duration: 120 } }
+            color: (trayBtnMouse.containsMouse || root.trayOpen) ? root.cellHover : root.cellBg
+            border.width: 1
+            border.color: (trayBtnMouse.containsMouse || root.trayOpen) ? "#88c0d0" : root.railBorder
+            Behavior on color { ColorAnimation { duration: 100 } }
 
             Text {
                 anchors.centerIn: parent
                 text: "󰅂"
                 color: "#88c0d0"
                 font.family: root.appFont
-                font.pixelSize: 16
+                font.pixelSize: 15
                 rotation: root.trayOpen ? 180 : 0
-                Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on rotation { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             }
 
             MouseArea {
@@ -341,21 +360,22 @@ PanelWindow {
             }
         }
 
-        // --- BOTTOM 1: Volume (Native PipeWire) ---
+        // --- Volume ---
         Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            width: 36
+            Layout.fillWidth: true
             height: 36
-            radius: 6
-            color: volMouse.containsMouse ? "#3b4252" : "#2e3440"
-            Behavior on color { ColorAnimation { duration: 120 } }
+            radius: root.cellRadius
+            color: volMouse.containsMouse ? root.cellHover : root.cellBg
+            border.width: 1
+            border.color: volMouse.containsMouse ? "#81a1c1" : root.railBorder
+            Behavior on color { ColorAnimation { duration: 100 } }
 
             Text {
                 anchors.centerIn: parent
                 text: root.volumeIcon()
                 color: "#81a1c1"
                 font.family: root.appFont
-                font.pixelSize: 16
+                font.pixelSize: 15
             }
 
             MouseArea {
@@ -380,21 +400,22 @@ PanelWindow {
             }
         }
 
-        // --- BOTTOM 2: Brightness (udev event-driven) ---
+        // --- Brightness ---
         Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            width: 36
+            Layout.fillWidth: true
             height: 36
-            radius: 6
-            color: brightMouse.containsMouse ? "#3b4252" : "#2e3440"
-            Behavior on color { ColorAnimation { duration: 120 } }
+            radius: root.cellRadius
+            color: brightMouse.containsMouse ? root.cellHover : root.cellBg
+            border.width: 1
+            border.color: brightMouse.containsMouse ? "#b48ead" : root.railBorder
+            Behavior on color { ColorAnimation { duration: 100 } }
 
             Text {
                 anchors.centerIn: parent
                 text: root.brightnessIcon()
                 color: "#b48ead"
                 font.family: root.appFont
-                font.pixelSize: 16
+                font.pixelSize: 15
             }
 
             MouseArea {
@@ -409,21 +430,22 @@ PanelWindow {
             }
         }
 
-        // --- BOTTOM 3: Bluetooth (Left-click: toggle popup | Right-click: toggle power) ---
+        // --- Bluetooth ---
         Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            width: 36
+            Layout.fillWidth: true
             height: 36
-            radius: 6
-            color: (btMouse.containsMouse || root.bluetoothOpen) ? "#3b4252" : "#2e3440"
-            Behavior on color { ColorAnimation { duration: 120 } }
+            radius: root.cellRadius
+            color: (btMouse.containsMouse || root.bluetoothOpen) ? root.cellHover : root.cellBg
+            border.width: 1
+            border.color: (btMouse.containsMouse || root.bluetoothOpen) ? "#88c0d0" : root.railBorder
+            Behavior on color { ColorAnimation { duration: 100 } }
 
             Text {
                 anchors.centerIn: parent
                 text: root.bluetoothIcon()
                 color: root.btPowered ? "#88c0d0" : "#7b88a1"
                 font.family: root.appFont
-                font.pixelSize: 16
+                font.pixelSize: 15
             }
 
             MouseArea {
@@ -446,21 +468,22 @@ PanelWindow {
             }
         }
 
-        // --- BOTTOM 4: Wi-Fi (Left-click: toggle popup | Right-click: nmtui) ---
+        // --- Wi-Fi ---
         Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            width: 36
+            Layout.fillWidth: true
             height: 36
-            radius: 6
-            color: (wifiMouse.containsMouse || root.wifiOpen) ? "#3b4252" : "#2e3440"
-            Behavior on color { ColorAnimation { duration: 120 } }
+            radius: root.cellRadius
+            color: (wifiMouse.containsMouse || root.wifiOpen) ? root.cellHover : root.cellBg
+            border.width: 1
+            border.color: (wifiMouse.containsMouse || root.wifiOpen) ? "#bf616a" : root.railBorder
+            Behavior on color { ColorAnimation { duration: 100 } }
 
             Text {
                 anchors.centerIn: parent
                 text: root.wifiConnected ? "󰤨" : "󰤭"
                 color: "#bf616a"
                 font.family: root.appFont
-                font.pixelSize: 16
+                font.pixelSize: 15
             }
 
             MouseArea {
@@ -479,32 +502,33 @@ PanelWindow {
             }
         }
 
-        // --- BOTTOM 5: Battery (Click to toggle Battery & Power Popup) ---
+        // --- Battery ---
         Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            width: 36
-            height: 60
-            radius: 6
-            color: (batMouse.containsMouse || root.batteryOpen) ? "#3b4252" : "#2e3440"
-            Behavior on color { ColorAnimation { duration: 120 } }
+            Layout.fillWidth: true
+            height: 58
+            radius: root.cellRadius
+            color: (batMouse.containsMouse || root.batteryOpen) ? root.cellHover : root.cellBg
+            border.width: 1
+            border.color: (batMouse.containsMouse || root.batteryOpen) ? "#a3be8c" : root.railBorder
+            Behavior on color { ColorAnimation { duration: 100 } }
 
             Column {
                 anchors.centerIn: parent
-                spacing: 3
+                spacing: 2
 
                 Text {
                     text: UPower.displayDevice.state === UPowerDeviceState.Charging ? "󰂄" : "󰁹"
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: "#a3be8c"
                     font.family: root.appFont
-                    font.pixelSize: 15
+                    font.pixelSize: 14
                 }
                 Text {
                     text: Math.round(UPower.displayDevice.percentage * 100)
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: "#a3be8c"
                     font.family: root.appFont
-                    font.pixelSize: 14
+                    font.pixelSize: 13
                     font.bold: true
                 }
             }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import ".."
 import Quickshell.Wayland
 import Quickshell.Services.UPower
 import Quickshell.Io
@@ -9,6 +10,10 @@ PanelWindow {
     id: batWindow
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
     property bool isOpen: false
     property string tunedProfile: "throughput-performance"
 
@@ -30,8 +35,8 @@ PanelWindow {
         right: true
     }
     margins {
-        bottom: 10
-        left: 10
+        bottom: 0
+        left: 0
     }
     color: "transparent"
 
@@ -195,8 +200,19 @@ PanelWindow {
     }
 
     Rectangle {
+        id: shadow
+        x: 4
+        y: parent.height - 304
+        width: 316
+        height: 300
+        radius: 17
+        color: "#00000066"
+    }
+
+    Rectangle {
         id: cardFocus
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: 16
         x: 0
         width: 308
         height: 292
@@ -204,10 +220,12 @@ PanelWindow {
         scale: 0.92
         transformOrigin: Item.Left
         radius: 14
-        color: "#f22e3440"
-        border.width: 1
-        border.color: "#4c566a"
+        color: "transparent"
+        border.width: 0
+        clip: false
         focus: true
+
+        MergedCardBg { side: "left"; radius: 14; fillet: 14; wallOverlap: 3; color: "#f22e3440" }
 
         MouseArea {
             anchors.fill: parent

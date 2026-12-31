@@ -9,6 +9,11 @@ Scope {
     id: lockRoot
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property bool locked: false
     property bool startLocked: false
     property bool isClosing: false

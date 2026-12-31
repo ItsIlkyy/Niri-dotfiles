@@ -1,4 +1,11 @@
 # This file contains fish universal variable definitions.
 # VERSION: 3.0
+SETUVAR TO_DIR:/home/zb/\x2etofish
 SETUVAR __fish_initialized:4300
 SETUVAR fish_user_paths:/home/zb/\x2eopencode/bin\x1e/home/zb/\x2elocal/bin\x1e/home/zb/\x2espicetify
+SETUVAR sponge_allow_previously_successful:true
+SETUVAR sponge_delay:2
+SETUVAR sponge_filters:sponge_filter_failed\x1esponge_filter_matched
+SETUVAR sponge_purge_only_on_exit:false
+SETUVAR sponge_regex_patterns:\x1d
+SETUVAR sponge_successful_exit_codes:0

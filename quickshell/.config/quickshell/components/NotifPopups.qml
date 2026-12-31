@@ -8,6 +8,11 @@ Scope {
     id: popupRoot
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property bool doNotDisturb: false
     property var server: null
     property int maxVisible: 4
@@ -95,12 +100,12 @@ Scope {
             right: true
         }
         margins {
-            top: 44
-            right: 14
+            top: 30
+            right: 5
         }
 
         implicitWidth: 368
-        implicitHeight: Math.max(1, popupColumn.implicitHeight)
+        implicitHeight: Math.max(1, popupColumn.implicitHeight) + 28
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -112,23 +117,34 @@ Scope {
 
         Column {
             id: popupColumn
-            width: popupWindow.implicitWidth
+            y: 14
+            width: popupWindow.implicitWidth - 2
             spacing: 10
 
             Repeater {
                 model: popupModel
 
                 Rectangle {
+                    id: shadow
+                    x: 4
+                    y: 4
+                    width: popupColumn.width + 8
+                    height: cardLayout.implicitHeight + 30 + 8
+                    radius: 16
+                    color: "#00000066"
+                }
+
+                Rectangle {
                     id: card
                     width: popupColumn.width
                     height: cardLayout.implicitHeight + 30
                     radius: 13
-                    clip: true
-                    color: hovered ? "#fa3d4657" : "#f5363e4d"
-                    border.width: hovered ? 1.5 : 1.2
-                    border.color: popupRoot.urgencyAccent(model.urgency)
+                    color: hovered ? "#fa3b4252" : "#f22e3440"
 
                     Behavior on color { ColorAnimation { duration: 140 } }
+
+                    FrameJoin { visible: index === 0; side: "right"; corner: "top-right"; radius: 13; fillet: 12; color: card.color }
+                    FrameJoin { visible: index === popupModel.count - 1; side: "right"; corner: "bottom-right"; radius: 13; fillet: 12; color: card.color }
 
                     property bool hovered: cardMouse.containsMouse || closeBtnMouse.containsMouse
                     readonly property color accentColor: popupRoot.urgencyAccent(model.urgency)

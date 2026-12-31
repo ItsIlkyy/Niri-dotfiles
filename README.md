@@ -4,9 +4,9 @@ Minimal, keyboard-driven Arch Linux desktop configuration built around the **Nir
 
 ## 📸 Preview
 
-| 🖥️ Desktop & Quickshell Bar | 🚀 Launcher & Dashboard |
-| :---: | :---: |
-| ![Desktop](screenshots/desktop1.png) | ![Launcher](screenshots/launcher.png) |
+| 🖥️ Desktop & Quickshell Bar | 🚀 Launcher | 📊 Dashboard |
+| :---: | :---: | :---: |
+| ![Desktop](screenshots/desktop1.png) | ![Launcher](screenshots/launcher.png) | ![Dashboard](screenshots/dashboard.png) |
 
 ## 🛠️ Stack Overview
 
@@ -27,12 +27,10 @@ Minimal, keyboard-driven Arch Linux desktop configuration built around the **Nir
 ## ✨ Quickshell Highlights
 
 * **Left Bar & Popups (`Bar.qml`):** Integrated workspace/status bar with interactive **Battery**, **Time/Calendar**, **System Tray**, and **Wi-Fi** popups.
-* **5-Tab Dashboard (`Dashboard.qml`):** Keyboard-navigable (`Tab` / `Alt+1..5`) overlay featuring:
+* **3-Tab Dashboard (`Dashboard.qml`):** Keyboard-navigable (`Tab` / `Alt+1..3`) overlay featuring:
   * **Control Center:** Quick toggles (Wi-Fi, DND, Night Light, `tuned` power profiles), PipeWire volume & brightness sliders, and session power controls.
   * **System Monitor:** Live hardware and resource telemetry.
   * **Notifications:** Interactive notification history with `j`/`k` selection, single dismiss (`x`), clear all (`c`), and Do Not Disturb (`d`).
-  * **Tasks & Todo:** Persistent JSON checklist manager.
-  * **Notes:** Vim-modal (`NORMAL` / `INSERT` / `VISUAL`) Markdown scratchpad with live preview (`m`) and one-key handoff to Neovim (`O`).
 * **Direct-to-Lockscreen Boot (`Lockscreen.qml`):** Bypasses traditional display managers via `tty1` autologin into `niri-session`, locking immediately on startup with PAM authentication, battery indicator, DPMS idle timeout, and confirmed power actions.
 
 ## 📁 Repository Structure

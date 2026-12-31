@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import ".."
 import Quickshell.Wayland
 import Quickshell.Io
 
@@ -8,6 +9,11 @@ PanelWindow {
     id: wifiWindow
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property bool isOpen: false
     property bool wifiEnabled: true
     property bool scanning: false
@@ -42,11 +48,11 @@ PanelWindow {
         left: true
     }
     margins {
-        left: 10
-        bottom: 10
+        left: 0
+        bottom: 0
     }
     implicitWidth: 384
-    implicitHeight: customDnsMode ? 466 : 430
+    implicitHeight: (customDnsMode ? 466 : 430) + 30
     color: "transparent"
 
     visible: isOpen || closeAnim.running
@@ -609,15 +615,29 @@ PanelWindow {
         }
 
         Rectangle {
+            id: shadow
+            x: 4
+            y: 16
+            width: parent.width - 8
+            height: parent.height - 22
+            radius: 17
+            color: "#00000066"
+        }
+
+        Rectangle {
             id: card
             anchors.fill: parent
+            anchors.topMargin: 12
+            anchors.bottomMargin: 18
             radius: 14
-            color: "#2e3440"
-            border.width: 1
-            border.color: "#434c5e"
+            color: "transparent"
+            border.width: 0
+            clip: false
             opacity: 0.0
             scale: 0.96
             transformOrigin: Item.Left
+
+            MergedCardBg { side: "left"; radius: 14; fillet: 10; wallOverlap: 3; color: "#2e3440" }
 
             ColumnLayout {
                 anchors.fill: parent

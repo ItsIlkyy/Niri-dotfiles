@@ -9,6 +9,10 @@ Scope {
 
     property string appFont: "FiraCode Nerd Font"
 
+    // Color palette
+    property color frameColor: "#2e3440"
+    property color accentColor: "#d2a8ff"
+    property color shadowColor: "#00000066"
     readonly property string batPath: "/sys/class/power_supply/BAT0"
     readonly property string capPath: batPath + "/capacity"
     readonly property string statusPath: batPath + "/status"

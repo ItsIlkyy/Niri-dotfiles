@@ -6,6 +6,11 @@ FocusScope {
     id: root
 
     property string appFont: "FiraCode Nerd Font"
+
+    // Color palette
+
+
+
     property bool isActive: false
 
     // Focus index 0..7 across the 8 metric cards
