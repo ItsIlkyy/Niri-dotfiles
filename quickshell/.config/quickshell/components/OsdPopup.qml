@@ -399,32 +399,27 @@ Scope {
             bottom: 0
         }
 
-        implicitWidth: 320
-        implicitHeight: 69
+        implicitWidth: 380
+        implicitHeight: 91
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
 
         Rectangle {
-            id: shadow
-            x: 4
-            y: 4
-            width: parent.width - 8
-            height: parent.height + 1
-            radius: 18
-            color: "#00000066"
-        }
-
-        Rectangle {
             id: card
             anchors.fill: parent
+            anchors.leftMargin: 30
+            anchors.rightMargin: 30
+            anchors.topMargin: 22
             anchors.bottomMargin: 7
             radius: 15
             color: "#f22e3440"
 
             FrameJoin { side: "bottom"; corner: "bottom-left"; radius: 15; fillet: 14; color: card.color }
             FrameJoin { side: "bottom"; corner: "bottom-right"; radius: 15; fillet: 14; color: card.color }
+
+            CardShadow { radius: 15; blur: 22; offsetY: 7; color: "#b3000000"; bleedTop: 22; bleedLeft: 30; bleedRight: 30; bleedBottom: 0 }
 
             opacity: 0.0
             scale: 0.94

@@ -33,6 +33,57 @@ PanelWindow {
 
     Region { id: emptyRegion }
 
+    // Inner ambient shadow cast by the frame/bar onto content behind it
+    Item {
+        anchors.fill: parent
+
+        Rectangle {
+            x: root.barWidth
+            y: root.frameThickness
+            width: root.width - root.barWidth
+            height: 22
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#38000000" }
+                GradientStop { position: 1.0; color: "#00000000" }
+            }
+        }
+
+        Rectangle {
+            x: root.barWidth
+            y: root.height - root.frameThickness - 22
+            width: root.width - root.barWidth
+            height: 22
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#00000000" }
+                GradientStop { position: 1.0; color: "#38000000" }
+            }
+        }
+
+        Rectangle {
+            x: root.width - root.frameThickness - 22
+            y: root.frameThickness
+            width: 22
+            height: root.height - 2 * root.frameThickness
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#00000000" }
+                GradientStop { position: 1.0; color: "#38000000" }
+            }
+        }
+
+        Rectangle {
+            x: root.barWidth
+            y: root.frameThickness
+            width: 26
+            height: root.height - 2 * root.frameThickness
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#42000000" }
+                GradientStop { position: 1.0; color: "#00000000" }
+            }
+        }
+    }
+
     Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer

@@ -100,12 +100,12 @@ Scope {
             right: true
         }
         margins {
-            top: 30
+            top: 20
             right: 5
         }
 
-        implicitWidth: 368
-        implicitHeight: Math.max(1, popupColumn.implicitHeight) + 28
+        implicitWidth: 398
+        implicitHeight: Math.max(1, popupColumn.implicitHeight) + 48
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -117,22 +117,13 @@ Scope {
 
         Column {
             id: popupColumn
-            y: 14
-            width: popupWindow.implicitWidth - 2
+            x: 30
+            y: 24
+            width: 366
             spacing: 10
 
             Repeater {
                 model: popupModel
-
-                Rectangle {
-                    id: shadow
-                    x: 4
-                    y: 4
-                    width: popupColumn.width + 8
-                    height: cardLayout.implicitHeight + 30 + 8
-                    radius: 16
-                    color: "#00000066"
-                }
 
                 Rectangle {
                     id: card
@@ -145,6 +136,8 @@ Scope {
 
                     FrameJoin { visible: index === 0; side: "right"; corner: "top-right"; radius: 13; fillet: 12; color: card.color }
                     FrameJoin { visible: index === popupModel.count - 1; side: "right"; corner: "bottom-right"; radius: 13; fillet: 12; color: card.color }
+
+                    CardShadow { radius: 13; blur: 18; offsetY: 4; color: "#a6000000"; bleedLeft: 28; bleedTop: 0; bleedRight: 0; bleedBottom: 22 }
 
                     property bool hovered: cardMouse.containsMouse || closeBtnMouse.containsMouse
                     readonly property color accentColor: popupRoot.urgencyAccent(model.urgency)

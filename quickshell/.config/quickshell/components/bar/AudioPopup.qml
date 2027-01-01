@@ -33,8 +33,8 @@ PanelWindow {
         left: 0
         bottom: 0
     }
-    implicitWidth: 300
-    implicitHeight: 330
+    implicitWidth: 334
+    implicitHeight: 354
     color: "transparent"
 
     visible: isOpen || closeAnim.running
@@ -234,19 +234,10 @@ PanelWindow {
         }
 
         Rectangle {
-            id: shadow
-            x: 4
-            y: 16
-            width: parent.width - 8
-            height: parent.height - 22
-            radius: 16
-            color: "#00000066"
-        }
-
-        Rectangle {
             id: card
             anchors.fill: parent
-            anchors.topMargin: 12
+            anchors.topMargin: 36
+            anchors.rightMargin: 34
             anchors.bottomMargin: 18
             radius: 13
             color: "transparent"
@@ -257,6 +248,8 @@ PanelWindow {
             transformOrigin: Item.BottomRight
 
             MergedCardBg { side: "left"; radius: 13; fillet: 10; wallOverlap: 3; color: "#2e3440" }
+
+            CardShadow { radius: 13; blur: 24; offsetY: 8; bleedLeft: 0; bleedTop: 24; bleedRight: 34; bleedBottom: 11 }
 
             ColumnLayout {
                 anchors.fill: parent

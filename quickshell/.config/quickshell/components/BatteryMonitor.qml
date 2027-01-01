@@ -208,11 +208,11 @@ Scope {
             bottom: true
         }
         margins {
-            bottom: 118
+            bottom: 84
         }
 
-        implicitWidth: 320
-        implicitHeight: 62
+        implicitWidth: 380
+        implicitHeight: 118
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -221,6 +221,10 @@ Scope {
         Rectangle {
             id: card
             anchors.fill: parent
+            anchors.leftMargin: 30
+            anchors.rightMargin: 30
+            anchors.topMargin: 22
+            anchors.bottomMargin: 34
             radius: 15
             color: "#f2242933"
             border.width: 1.5
@@ -228,6 +232,8 @@ Scope {
 
             opacity: 0.0
             scale: 0.94
+
+            CardShadow { radius: 15; blur: 22; offsetY: 7; color: "#b3000000"; bleedTop: 22; bleedLeft: 30; bleedRight: 30; bleedBottom: 34 }
 
             ParallelAnimation {
                 id: openAnim

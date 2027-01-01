@@ -179,16 +179,6 @@ PanelWindow {
         }
 
         Rectangle {
-            id: shadow
-            x: (dashWindow.navItems[dashWindow.activeTab].w + 8) / 2 - 4
-            y: dashWindow.frameThickness + 4
-            width: dashWindow.navItems[dashWindow.activeTab].w + 8
-            height: dashWindow.navItems[dashWindow.activeTab].h + 8
-            radius: 25
-            color: "#00000066"
-        }
-
-        Rectangle {
             id: dashPanel
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
@@ -211,6 +201,8 @@ PanelWindow {
 
             // Merged background joins to the screen frame
             MergedCardBg { side: "top"; radius: dashPanel.radius; fillet: 16; wallOverlap: 3; color: "#f22e3440" }
+
+            CardShadow { radius: 22; blur: 34; offsetY: 12; color: "#c0000000"; bleedTop: 0; bleedLeft: 40; bleedRight: 40; bleedBottom: 48 }
 
             ColumnLayout {
                 anchors.fill: parent

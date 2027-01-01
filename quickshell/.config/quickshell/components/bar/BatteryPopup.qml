@@ -200,16 +200,6 @@ PanelWindow {
     }
 
     Rectangle {
-        id: shadow
-        x: 4
-        y: parent.height - 304
-        width: 316
-        height: 300
-        radius: 17
-        color: "#00000066"
-    }
-
-    Rectangle {
         id: cardFocus
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 16
@@ -226,6 +216,8 @@ PanelWindow {
         focus: true
 
         MergedCardBg { side: "left"; radius: 14; fillet: 14; wallOverlap: 3; color: "#f22e3440" }
+
+        CardShadow { radius: 14; blur: 24; offsetY: 8; bleedLeft: 0; bleedTop: 36; bleedRight: 34; bleedBottom: 9 }
 
         MouseArea {
             anchors.fill: parent

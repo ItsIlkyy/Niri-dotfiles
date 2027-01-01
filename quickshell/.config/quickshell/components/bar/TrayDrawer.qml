@@ -23,7 +23,7 @@ PanelWindow {
         right: true
     }
     margins {
-        bottom: 184
+        bottom: 148
         left: 0
     }
     color: "transparent"
@@ -73,19 +73,9 @@ PanelWindow {
     }
 
     Rectangle {
-        id: shadow
-        x: 4
-        y: parent.height - 56
-        width: Math.max(44, trayRow.implicitWidth + 16) + 8
-        height: 52
-        radius: 13
-        color: "#00000066"
-    }
-
-    Rectangle {
         id: drawerCard
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
+        anchors.bottomMargin: 52
         x: 0
         height: 44
         width: Math.max(44, trayRow.implicitWidth + 16)
@@ -99,6 +89,8 @@ PanelWindow {
         focus: true
 
         MergedCardBg { side: "left"; radius: 10; fillet: 12; wallOverlap: 3; color: "#f22e3440" }
+
+        CardShadow { radius: 10; blur: 24; offsetY: 8; bleedLeft: 0; bleedTop: 32; bleedRight: 32; bleedBottom: 36 }
 
         MouseArea {
             anchors.fill: parent

@@ -453,16 +453,6 @@ PanelWindow {
 
     // --- Main Floating Nord Card ---
     Rectangle {
-        id: shadow
-        x: (parent.width - 550) / 2 + 4
-        y: parent.height - 583 + 4
-        width: 558
-        height: 584
-        radius: 23
-        color: "#00000066"
-    }
-
-    Rectangle {
         id: mainCard
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
@@ -476,6 +466,8 @@ PanelWindow {
         opacity: 0.0
 
         MergedCardBg { side: "bottom"; radius: 20; fillet: 16; wallOverlap: 3; color: "#f22e3440" }
+
+        CardShadow { radius: 20; blur: 34; offsetY: 12; color: "#c0000000"; bleedTop: 32; bleedLeft: 40; bleedRight: 40; bleedBottom: 0 }
 
         MouseArea {
             anchors.fill: parent

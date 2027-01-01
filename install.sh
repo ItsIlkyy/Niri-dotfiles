@@ -96,20 +96,47 @@ stow_dotfiles() {
     done
 
     if [ -d "$DOTFILES_DIR/quickshell" ]; then
-        mkdir -p "${HOME}/.config/quickshell" "${HOME}/.config/quickshell-state"
-        if [ -e "${HOME}/.config/quickshell/shell.qml" ] && [ ! -L "${HOME}/.config/quickshell/shell.qml" ]; then
-            mkdir -p "$backup_dir/.config/quickshell"
-            mv "${HOME}/.config/quickshell/shell.qml" "$backup_dir/.config/quickshell/" 2>/dev/null || true
-            mv "${HOME}/.config/quickshell/components" "$backup_dir/.config/quickshell/" 2>/dev/null || true
-            backed_up=1
+        local qs_dir="${HOME}/.config/quickshell"
+        local qs_state="${HOME}/.config/quickshell-state"
+
+        if [ -L "$qs_dir" ]; then
+            local legacy_target
+            legacy_target="$(readlink -f "$qs_dir" 2>/dev/null || true)"
+            if [ -n "$legacy_target" ] && [ -d "$legacy_target/state" ]; then
+                mkdir -p "$qs_state"
+                cp -an "$legacy_target/state/." "$qs_state/" 2>/dev/null || true
+            fi
+            rm -f "$qs_dir"
+            mkdir -p "$qs_dir"
         fi
-        ln -sfn "$DOTFILES_DIR/quickshell/shell.qml" "${HOME}/.config/quickshell/shell.qml"
-        ln -sfn "$DOTFILES_DIR/quickshell/components" "${HOME}/.config/quickshell/components"
-        if [ ! -L "${HOME}/.config/quickshell/state" ]; then
-            rm -rf "${HOME}/.config/quickshell/state"
-            ln -sfn "${HOME}/.config/quickshell-state" "${HOME}/.config/quickshell/state"
+
+        mkdir -p "$qs_dir" "$qs_state"
+
+        local item
+        for item in shell.qml components; do
+            local target="${qs_dir}/${item}"
+            if [ -e "$target" ] && [ ! -L "$target" ]; then
+                mkdir -p "$backup_dir/.config/quickshell"
+                mv "$target" "$backup_dir/.config/quickshell/" 2>/dev/null || true
+                backed_up=1
+            fi
+        done
+
+        ln -sfn "$DOTFILES_DIR/quickshell/.config/quickshell/shell.qml" "$qs_dir/shell.qml"
+        ln -sfn "$DOTFILES_DIR/quickshell/.config/quickshell/components" "$qs_dir/components"
+
+        local state_src="${qs_dir}/state"
+        if [ -L "$state_src" ]; then
+            rm -f "$state_src"
+        elif [ -d "$state_src" ]; then
+            if ! cp -an "$state_src/." "$qs_state/" 2>/dev/null; then
+                cp -rn "$state_src/." "$qs_state/" 2>/dev/null || true
+            fi
+            rm -rf "$state_src"
         fi
-        ok "Linked Quickshell config from $DOTFILES_DIR/quickshell (preserving local state/)"
+        ln -sfn "$qs_state" "$state_src"
+
+        ok "Linked Quickshell config from $DOTFILES_DIR/quickshell/.config/quickshell (state -> $qs_state)"
     fi
 
     if [ "$backed_up" -eq 1 ]; then
@@ -119,13 +146,22 @@ stow_dotfiles() {
 
 setup_librewolf_css() {
     info "Checking LibreWolf userChrome.css..."
-    if [ -f "$DOTFILES_DIR/librewolf/userChrome.css" ]; then
+    local chrome_dir="$DOTFILES_DIR/librewolf/.config/librewolf/chrome"
+    if [ -f "$chrome_dir/userChrome.css" ]; then
         local profile_dir
-        profile_dir="$(find "${HOME}/.librewolf" -maxdepth 1 -type d -name "*.default*" 2>/dev/null | head -n1 || true)"
+        profile_dir="$(find "${HOME}/.librewolf" -maxdepth 1 -type d -iname "*.default*" 2>/dev/null | head -n1 || true)"
         if [ -n "$profile_dir" ]; then
             mkdir -p "$profile_dir/chrome"
-            ln -sf "$DOTFILES_DIR/librewolf/userChrome.css" "$profile_dir/chrome/userChrome.css"
-            ok "Linked userChrome.css into $profile_dir/chrome/"
+            ln -sf "$chrome_dir/userChrome.css" "$profile_dir/chrome/userChrome.css"
+            if [ -f "$chrome_dir/userContent.css" ]; then
+                ln -sf "$chrome_dir/userContent.css" "$profile_dir/chrome/userContent.css"
+            fi
+            local user_js="$profile_dir/user.js"
+            touch "$user_js"
+            if ! grep -q 'toolkit.legacyUserProfileCustomizations.stylesheets' "$user_js"; then
+                printf '%s\n' 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);' >> "$user_js"
+            fi
+            ok "Linked LibreWolf chrome files into $profile_dir/chrome/ and updated user.js"
         else
             warn "No LibreWolf profile found yet. Launch LibreWolf once, then re-run ./install.sh to link userChrome.css."
         fi
@@ -179,8 +215,8 @@ setup_services_and_power() {
 
 set_default_shell() {
     local fish_path
-    fish_path="$(command -v fish)"
-    if [ "$SHELL" != "$fish_path" ]; then
+    fish_path="$(command -v fish || true)"
+    if [ -n "$fish_path" ] && [ "${SHELL:-}" != "$fish_path" ]; then
         info "Setting default login shell to fish..."
         chsh -s "$fish_path"
         ok "Default shell changed to $fish_path"
