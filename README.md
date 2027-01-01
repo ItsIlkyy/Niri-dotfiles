@@ -4,6 +4,14 @@ A minimal, keyboard-driven Arch Linux desktop configured around the **Niri** Way
 
 ---
 
+## 📸 Screenshots
+
+| Desktop & Quickshell Bar | Launcher | Dashboard |
+| :---: | :---: | :---: |
+| ![Desktop](screenshots/desktop1.png) | ![Launcher](screenshots/launcher.png) | ![Dashboard](screenshots/dashboard.png) |
+
+---
+
 ## 🖥️ Overview
 
 This is my personal dotfiles repository, designed to give me a clean, tiled Wayland desktop experience with minimal mouse dependency. Everything is orchestrated through Niri as the compositor and Quickshell as the desktop shell, with the Nord theme applied consistently across GTK, terminal, and application styling.
@@ -109,10 +117,3 @@ chmod +x install.sh
    sudo tuned-adm profile powersave
    ```
 
----
-
-## 📸 Screenshots
-
-| Desktop & Quickshell Bar | Launcher | Dashboard |
-| :---: | :---: | :---: |
-| ![Desktop](screenshots/desktop1.png) | ![Launcher](screenshots/launcher.png) | ![Dashboard](screenshots/dashboard.png) |
