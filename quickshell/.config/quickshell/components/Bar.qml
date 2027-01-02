@@ -63,7 +63,7 @@ PanelWindow {
     readonly property var volIcons: ["", "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥"]
     readonly property var brightIcons: ["󰃛", "󰃜", "󰃝", "󰃞", "󰃟", "󰃠"]
 
-    // --- Event-driven PipeWire Audio (0ms sync with swayosd) ---
+    // --- Event-driven PipeWire Audio (0ms sync with OSD) ---
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property int volPercent: sink?.audio ? Math.round(sink.audio.volume * 100) : 0
     readonly property bool volMuted: sink?.audio?.muted ?? false

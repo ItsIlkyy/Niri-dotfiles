@@ -43,13 +43,13 @@ A calm, keyboard-driven Arch Linux desktop — **Niri** + a custom **Quickshell*
 - Live wallpaper managed in-shell: image/video playback, random selection, picker and automatic pause on battery.
 - Projector/display popup, battery popup, clock/calendar popup, Wi-Fi and Bluetooth panels, tray drawer.
 - Lockscreen with PAM auth, idle auto-lock, DPMS off, auto-suspend, lid/sleep auto-lock, battery status and power controls.
-- Notification toasts + history + Do Not Disturb; SwayOSD for volume/brightness/OSD feedback.
+- Notification toasts + history + Do Not Disturb; native Quickshell OSD for volume, microphone, brightness, media keys, keyboard backlight and Caps Lock.
 
 **Terminal & apps**
 - Kitty + Fish (aliases and TTY1 autostart), Neovim Lua config, nordend + yazi, Zathura, mpv, cava, bottom, fastfetch.
 
 **Theming & power**
-- Nord palette across GTK 3/4, xsettingsd, Kitty, Neovim, SwayOSD, LibreWolf `userChrome.css` and wallpapers.
+- Nord palette across GTK 3/4, xsettingsd, Kitty, Neovim, LibreWolf `userChrome.css`, Quickshell shell and wallpapers.
 - `tuned` + `powertop` auto-tune and battery-aware wallpaper pausing.
 
 ---
@@ -71,7 +71,7 @@ Dotfiles are managed with GNU Stow. `install.sh` automates package installation,
 | **Clipboard** | Quickshell + cliphist | History, pins, search, image previews |
 | **Wallpaper** | Quickshell | Image/video backgrounds, picker, random, battery pause |
 | **Notifications** | Quickshell | Toasts, history, DND, dashboard tab |
-| **OSD** | SwayOSD | Volume, brightness and lock-key feedback |
+| **OSD** | Quickshell | Volume, mic, brightness, media and Caps Lock overlay |
 | **Terminal & shell** | Kitty + Fish | Nord terminal, aliases, TTY1 launcher |
 | **Editor** | Neovim | Lua configuration with Nord palette |
 | **File managers** | nordend + yazi | GUI and terminal file management |
@@ -131,7 +131,6 @@ niri-dotfiles/
 ├── nvim/                      # Neovim Lua config
 ├── gtk-3.0/ gtk-4.0/          # GTK theme settings
 ├── xsettingsd/ nwg-look/      # XWayland / GTK look
-├── swayosd/                   # SwayOSD Nord CSS
 ├── librewolf/                 # LibreWolf userChrome.css
 ├── nordend/ yazi/ zathura/    # File managers and PDF viewer
 ├── mpv/ cava/ bottom/ fastfetch/
@@ -150,7 +149,7 @@ niri-dotfiles/
 
 On a fresh Arch Linux install, `install.sh`:
 
-- Installs official packages via `pacman` (`niri`, `quickshell`, `swayosd`, `pipewire`, `kitty`, `neovim`, `yazi`, `zathura`, `tuned`, `powertop`, …)
+- Installs official packages via `pacman` (`niri`, `quickshell`, `pipewire`, `kitty`, `neovim`, `yazi`, `zathura`, `tuned`, `powertop`, …)
 - Bootstraps `paru` (or uses `yay`) to install `librewolf` and `nordic-theme`
 - Stows dotfiles with backups, links `userChrome.css` into LibreWolf profiles
 - Configures `/etc/pam.d/quickshell`, tty1 autologin and disables old display managers

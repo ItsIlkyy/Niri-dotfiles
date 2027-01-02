@@ -21,7 +21,7 @@ fi
 
 PACMAN_PKGS=(
     # Wayland compositor, shell & core utilities
-    niri quickshell swayosd xwayland-satellite
+    niri quickshell xwayland-satellite
     xdg-desktop-portal-gnome polkit-gnome wl-clipboard brightnessctl wireplumber
     # Terminal, shell & editor
     kitty fish neovim stow git base-devel
