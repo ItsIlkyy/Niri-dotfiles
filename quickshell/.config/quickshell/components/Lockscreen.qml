@@ -471,19 +471,15 @@ Scope {
                     anchors.margins: 24
                     opacity: lockRoot.cardOpacity
 
-                    // Top-Right Battery Pill
+                    // Bottom-Right Battery Pill
                     Rectangle {
-                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
                         anchors.right: parent.right
                         visible: lockRoot.batteryPercent >= 0
                         height: 36
                         width: battRow.implicitWidth + 22
                         radius: 12
-                        color: "transparent"
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#343c4a" }
-                            GradientStop { position: 1.0; color: "#2a313d" }
-                        }
+                        color: "#2e3440"
                         border.width: 1
                         border.color: "#434c5e"
 
@@ -556,18 +552,6 @@ Scope {
 
                                 CardShadow { radius: 12; blur: 16; offsetY: 5; color: "#99000000"; bleedTop: 18; bleedRight: 20; bleedBottom: 22; bleedLeft: 20 }
 
-                                Rectangle {
-                                    anchors.fill: parent
-                                    anchors.margins: 1
-                                    radius: Math.max(0, parent.radius - 1)
-                                    color: "transparent"
-                                    gradient: Gradient {
-                                        GradientStop { position: 0.0; color: "#1affffff" }
-                                        GradientStop { position: 0.5; color: "#00000000" }
-                                        GradientStop { position: 1.0; color: "#14000000" }
-                                    }
-                                }
-
                                 Row {
                                     id: pwrRow
                                     anchors.centerIn: parent
@@ -612,46 +596,6 @@ Scope {
                     spacing: 18
                     opacity: lockRoot.cardOpacity
                     scale: lockRoot.cardScale
-
-                    ColumnLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: 6
-
-                        Rectangle {
-                            Layout.alignment: Qt.AlignHCenter
-                            width: 58
-                            height: 58
-                            radius: 29
-                            color: "transparent"
-                            gradient: Gradient {
-                                GradientStop { position: 0.0; color: "#3d4656" }
-                                GradientStop { position: 1.0; color: "#2f3644" }
-                            }
-                            border.width: 1
-                            border.color: "#4c566a"
-
-                            CardShadow { radius: 29; blur: 20; offsetY: 7; color: "#99000000"; bleedTop: 24; bleedRight: 24; bleedBottom: 28; bleedLeft: 24 }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: (Quickshell.env("USER") || "?").charAt(0).toUpperCase()
-                                color: "#88c0d0"
-                                font.family: lockRoot.appFont
-                                font.pixelSize: 24
-                                font.bold: true
-                            }
-                        }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: Quickshell.env("USER") || ""
-                            color: "#d8dee9"
-                            font.family: lockRoot.appFont
-                            font.pixelSize: 14
-                            font.bold: true
-                            font.letterSpacing: 0.5
-                        }
-                    }
 
                     ColumnLayout {
                         Layout.alignment: Qt.AlignHCenter

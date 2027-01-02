@@ -67,19 +67,35 @@ Scope {
 
         if (lastStatus.length === 0) {
             lastStatus = status
+            if (isPluggedStatus(status) && curBat >= maxBat) {
+                lastNotifiedBat = String(Math.floor(curBat / 5) * 5)
+            }
         } else if (status !== lastStatus) {
             let wasPlugged = isPluggedStatus(lastStatus)
             let nowPlugged = isPluggedStatus(status)
 
             if (nowPlugged && !wasPlugged) {
-                showBanner(
-                    "󰂄",
-                    "#a3be8c",
-                    "Charger Plugged In",
-                    "Power connected at " + curBat + "%",
-                    curBat,
-                    3000
-                )
+                if (curBat >= maxBat) {
+                    showBanner(
+                        "󰂄",
+                        "#88c0d0",
+                        "Charger Plugged In (" + curBat + "%)",
+                        "Held at " + maxBat + "% charge cap.",
+                        curBat,
+                        4000
+                    )
+                    lastNotifiedBat = String(Math.floor(curBat / 5) * 5)
+                } else {
+                    showBanner(
+                        "󰂄",
+                        "#a3be8c",
+                        "Charger Plugged In",
+                        "Power connected at " + curBat + "%",
+                        curBat,
+                        3000
+                    )
+                    lastNotifiedBat = ""
+                }
             } else if (status === "Discharging" && wasPlugged) {
                 showBanner(
                     "󱟞",
@@ -89,9 +105,9 @@ Scope {
                     curBat,
                     3000
                 )
+                lastNotifiedBat = ""
             }
 
-            lastNotifiedBat = ""
             lastStatus = status
         }
 
